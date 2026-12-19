@@ -2,8 +2,10 @@
 
 Each model takes the training panel, the feature row of the forecast month, the target's monthly log changes
 known at the origin, the horizon in months and the quantiles, and returns one forecast per quantile. A model
-that cannot forecast (too little data, a feature it needs missing, a fit that fails or does not converge)
-returns NaN for every quantile; it never raises for those reasons.
+that cannot forecast (too little data, a feature it needs missing, a fit that fails, a GARCH fit that does not
+converge) returns NaN for every quantile; it never raises for those reasons. A quantile regression that stops
+at statsmodels' iteration limit is a fit: the model forecasts from the estimate statsmodels returns
+(docs/DEVIATIONS.md, 2026-12-19).
 """
 
 import warnings
@@ -14,7 +16,6 @@ import pandas as pd
 from arch import arch_model
 from arch.univariate import StudentsT
 from statsmodels.regression.quantile_regression import QuantReg
-from statsmodels.tools.sm_exceptions import IterationLimitWarning
 
 MIN_ROWS = 120
 GARCH_PATHS = 5_000
@@ -53,8 +54,7 @@ def _quantile_regression(columns: tuple[str, ...]) -> Model:
         if np.linalg.matrix_rank(exog) < exog.shape[1]:  # coefficients not pinned down: no forecast
             return _missing(quantiles)
         with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            warnings.simplefilter("error", IterationLimitWarning)  # not converged: no forecast
+            warnings.simplefilter("ignore")  # the iteration limit included: its estimate is used
             try:
                 regression = QuantReg(rows[:, -1], exog)
                 params = [regression.fit(q=q).params for q in quantiles]

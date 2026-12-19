@@ -94,10 +94,11 @@ def test_too_few_rows_gives_nan_not_an_error():
     assert all(math.isnan(value) for value in forecast.values())
 
 
-def test_a_fit_that_fails_or_does_not_converge_gives_nan(monkeypatch):
+def test_quantile_regression_at_the_iteration_limit_forecasts_from_the_estimate(monkeypatch):
     rng = np.random.default_rng(10)
     train = panel(rng, 400)
     monthly = changes(rng, 400)
+    expected = MODELS["signals"](train, feature_row(), monthly, 12, QUANTILES)
 
     def stops_early(self, q=0.5, **kwargs):
         warnings.warn("Maximum number of iterations (1000) reached.", IterationLimitWarning, stacklevel=1)
@@ -105,6 +106,31 @@ def test_a_fit_that_fails_or_does_not_converge_gives_nan(monkeypatch):
 
     fit_quantile = models.QuantReg.fit
     monkeypatch.setattr(models.QuantReg, "fit", stops_early)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # the warning stays inside the model
+        forecast = MODELS["signals"](train, feature_row(), monthly, 12, QUANTILES)
+    assert all(math.isfinite(value) for value in forecast.values())
+    assert forecast == expected
+
+
+def test_a_fit_that_fails_or_does_not_converge_gives_nan(monkeypatch):
+    rng = np.random.default_rng(10)
+    train = panel(rng, 400)
+    monthly = changes(rng, 400)
+
+    def raises(self, q=0.5, **kwargs):
+        raise np.linalg.LinAlgError("SVD did not converge")
+
+    monkeypatch.setattr(models.QuantReg, "fit", raises)
+    assert all(math.isnan(v) for v in MODELS["signals"](train, feature_row(), monthly, 12, QUANTILES).values())
+
+    def not_finite(self, q=0.5, **kwargs):
+        result = fit_quantile(self, q=q, **kwargs)
+        result.params[:] = np.inf
+        return result
+
+    fit_quantile = models.QuantReg.fit
+    monkeypatch.setattr(models.QuantReg, "fit", not_finite)
     assert all(math.isnan(v) for v in MODELS["signals"](train, feature_row(), monthly, 12, QUANTILES).values())
 
     def not_converged(self, **kwargs):
