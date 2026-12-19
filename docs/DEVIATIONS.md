@@ -23,3 +23,14 @@ Two points the documentation adds, neither a change of method:
 - Errors come back as JSON with `error_code` and `error_message`; the documented statuses are 400, 404, 423,
   429 and 500, with 429 served above 120 requests a minute. The code retries 429, any 5xx status and a failed
   connection, up to 5 attempts with waits of 2, 4, 8 and 16 seconds; any other status fails at once.
+
+## 2026-12-19: construction earnings series is AHECONS
+
+The registry's candidate FRED code for `ahe_construction`, `CEU2000000008`, does not exist: the live series
+check (`tail-scorecard check-series`, run on 2026-12-19) got HTTP 400 from FRED with "The series does not
+exist". A FRED API series search for the described series returned exactly one monthly, not seasonally
+adjusted series with the matching title: `AHECONS`, "Average Hourly Earnings of Production and Nonsupervisory
+Employees, Construction", with observations from 1947-01-01. The registry code of `ahe_construction` is
+changed from `CEU2000000008` to `AHECONS`; nothing else in its row changes. The same search found the
+seasonally adjusted sibling, `CES2000000008`, which was not chosen because the design asks for not seasonally
+adjusted series. The other seven FRED codes passed the check.
