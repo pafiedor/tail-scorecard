@@ -50,6 +50,9 @@ MODEL_COLOURS = {
     "garch": "#ee7fac",
 }
 DPI = 150
+FOOTNOTE_INCHES = 0.3
+LEGEND_ROW_INCHES = 0.25
+LEGEND_PAD_INCHES = 0.15
 
 
 def verdict_table(scorecard: pd.DataFrame) -> pd.DataFrame:
@@ -159,6 +162,27 @@ def _figure(width: float, height: float, columns: int = 1):
     return figure, axes
 
 
+def _chart_name(model: str) -> str:
+    """The model's name as a chart shows it: a model that uses the supply-chain index carries the mark."""
+    return f"{model} {SUPPLY_MARK}" if model == SUPPLY_MODEL else model
+
+
+def _foot(figure: Figure, handles, labels, columns: int, models) -> None:
+    """The foot of a chart: the legend and, under it, the supply-chain warning if the chart shows that model.
+
+    The layout is told to keep a strip at the foot clear for the two, so that neither covers the other.
+    """
+    height = figure.get_figheight()
+    footnote = FOOTNOTE_INCHES if SUPPLY_MODEL in set(models) else 0.0
+    legend = LEGEND_ROW_INCHES * max(1, -(-len(labels) // columns)) + LEGEND_PAD_INCHES
+    figure.get_layout_engine().set(rect=(0, (footnote + legend) / height, 1, 1 - (footnote + legend) / height))
+    figure.legend(
+        handles, labels, loc="lower center", bbox_to_anchor=(0.5, footnote / height), ncols=columns, frameon=False
+    )
+    if footnote:
+        figure.text(0.01, footnote / 2 / height, SUPPLY_WARNING, fontsize=8, color=MUTED, ha="left", va="center")
+
+
 def _save(figure: Figure, path: Path) -> Path:
     figure.savefig(path, dpi=DPI)
     return path
@@ -175,13 +199,15 @@ def _skill_chart(table: pd.DataFrame, path: Path) -> Path:
             rows = panel[(panel["model"] == model) & panel["skill"].notna()]
             offset = (position - (len(MODELS) - 1) / 2) * thickness
             where = [targets.index(target) + offset for target in rows["target"]]
-            ax.barh(where, rows["skill"], height=thickness * 0.9, color=MODEL_COLOURS[model], label=model)
+            ax.barh(where, rows["skill"], height=thickness * 0.9, color=MODEL_COLOURS[model], label=_chart_name(model))
         ax.axvline(0, color=INK, linewidth=0.8)
         ax.set_title(f"{quantile:g} quantile", fontsize=9, color=INK, loc="left")
         ax.set_xlabel(f"skill against {BENCHMARK} (above zero: lower loss)", fontsize=8, color=MUTED)
     axes[0].set_yticks(range(len(targets)), targets)
     axes[0].set_ylim(max(len(targets), 1) - 0.5, -0.5)
-    figure.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", ncols=len(MODELS), frameon=False)
+    handles, labels = axes[0].get_legend_handles_labels()
+    shown = [index for index, model in enumerate(MODELS) if (table["model"] == model).any()]
+    _foot(figure, [handles[i] for i in shown], [labels[i] for i in shown], len(MODELS), table["model"])
     figure.suptitle(f"Skill by target and model, {HORIZON} months ahead, full sample", fontsize=11, color=INK)
     return _save(figure, path)
 
@@ -200,9 +226,9 @@ def _episode_chart(table: pd.DataFrame, path: Path) -> Path:
         ax.axvline(0, color=INK, linewidth=0.8)
         ax.set_title(f"{quantile:g} quantile", fontsize=9, color=INK, loc="left")
         ax.set_xlabel(f"skill against {BENCHMARK} (above zero: lower loss)", fontsize=8, color=MUTED)
-    axes[0].set_yticks(range(len(pairs)), [f"{target}: {model}" for target, model in pairs])
+    axes[0].set_yticks(range(len(pairs)), [f"{target}: {_chart_name(model)}" for target, model in pairs])
     axes[0].set_ylim(max(len(pairs), 1) - 0.5, -0.5)
-    figure.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", ncols=2, frameon=False)
+    _foot(figure, *axes[0].get_legend_handles_labels(), 2, table["model"])
     figure.suptitle(f"Skill with and without 2021-22, {HORIZON} months ahead", fontsize=11, color=INK)
     return _save(figure, path)
 
@@ -218,12 +244,14 @@ def _forecast_chart(forecasts: pd.DataFrame, path: Path) -> Path:
     ax.grid(True, axis="y", color=GRID, linewidth=0.6)
     for model, colour in MODEL_COLOURS.items():
         mine = rows[rows["model"] == model]
-        ax.plot(mine["outcome_month"], mine["forecast"], color=colour, linewidth=1.5, label=f"{model} forecast")
+        if len(mine):
+            label = f"{_chart_name(model)} forecast"
+            ax.plot(mine["outcome_month"], mine["forecast"], color=colour, linewidth=1.5, label=label)
     outcome = rows.drop_duplicates("outcome_month")
     ax.plot(outcome["outcome_month"], outcome["outcome"], color=INK, linewidth=2, label="outcome")
     ax.set_ylabel(f"log change over {HORIZON} months, per cent", fontsize=8, color=MUTED)
     ax.set_xlabel("month the change ends in", fontsize=8, color=MUTED)
-    figure.legend(*ax.get_legend_handles_labels(), loc="outside lower center", ncols=3, frameon=False)
+    _foot(figure, *ax.get_legend_handles_labels(), 3, rows["model"])
     figure.suptitle(
         f"{target}: {CHART_QUANTILE:g} quantile forecasts and the outcome, {HORIZON} months ahead",
         fontsize=11,
@@ -237,6 +265,7 @@ def write_charts(scorecard: pd.DataFrame, forecasts: pd.DataFrame, out_dir: Path
 
     `forecasts` are the backtest's with `outcome` attached. `forecast_vs_outcome.png` shows the first target of
     the property family, or the first target when there is none. A missing skill or forecast is left blank.
+    A chart that shows the supply-chain model marks its name and carries the warning that goes with the mark.
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

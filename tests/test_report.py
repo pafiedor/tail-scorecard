@@ -1,10 +1,19 @@
 import numpy as np
 import pandas as pd
 import pytest
+from matplotlib.text import Text
 from synthetic import START, make_cache, make_registry
 
+from tail_scorecard import report
 from tail_scorecard.backtest import attach_outcomes, run_backtest
-from tail_scorecard.report import result_markdown, update_readme, verdict_table, write_charts
+from tail_scorecard.report import (
+    SUPPLY_MARK,
+    SUPPLY_WARNING,
+    result_markdown,
+    update_readme,
+    verdict_table,
+    write_charts,
+)
 from tail_scorecard.scoring import SCORECARD_COLUMNS, scorecard
 
 T0 = (START.to_period("M") + 279).end_time.normalize()
@@ -200,3 +209,45 @@ def test_charts_are_written_when_nothing_was_forecast(synthetic_run, tmp_path):
     card, forecasts = synthetic_run
 
     assert_charts(write_charts(card.iloc[:0], forecasts.iloc[:0], tmp_path), tmp_path)
+
+
+def chart_texts(monkeypatch, card, forecasts, out_dir):
+    """The text of each chart as drawn: every label, tick label, legend entry, title and footnote, by file name."""
+    figures = {}
+
+    def keep(figure, path):
+        figures[path.name] = figure
+        return path
+
+    monkeypatch.setattr(report, "_save", keep)
+    write_charts(card, forecasts, out_dir)
+    texts = {}
+    for name, figure in figures.items():
+        figure.canvas.draw()
+        texts[name] = [text.get_text() for text in figure.findobj(Text) if text.get_text()]
+    return texts
+
+
+def test_every_chart_marks_the_supply_chain_model_and_carries_the_warning(synthetic_run, tmp_path, monkeypatch):
+    card, forecasts = synthetic_run
+
+    texts = chart_texts(monkeypatch, card, forecasts, tmp_path)
+
+    assert set(texts) == set(CHARTS)
+    for name, found in texts.items():
+        assert SUPPLY_WARNING in found, name
+        named = [text for text in found if "signals_supply" in text]
+        assert named, name
+        assert all(SUPPLY_MARK in text for text in named), name
+        assert not any(SUPPLY_MARK in text for text in found if "signals_supply" not in text and text != SUPPLY_WARNING)
+
+
+def test_charts_without_supply_chain_results_have_no_warning(synthetic_run, tmp_path, monkeypatch):
+    card, forecasts = synthetic_run
+    card = card[card["model"] != "signals_supply"]
+    forecasts = forecasts[forecasts["model"] != "signals_supply"]
+
+    texts = chart_texts(monkeypatch, card, forecasts, tmp_path)
+
+    for name, found in texts.items():
+        assert not any(SUPPLY_MARK in text or "signals_supply" in text for text in found), name

@@ -101,30 +101,35 @@ The columns:
   calibrated forecast it is about 10% of the origins at the 0.9 quantile and 5% at 0.95; `hit_rate` and
   `coverage_p` in the file give the share and a test of it. A low loss does not imply good coverage. The
   0.95 forecast of `garch` for `ahe_construction` was exceeded at 1 of 708 origins and the one for
-  `cpi_medical` at 196 of 755. The `signals_supply` forecasts that "beat" on `cpi_vehicle_repair` at 0.95
-  were exceeded at 29 of 203 origins, 14% where 5% is the aim.
+  `cpi_medical` at 196 of 755. The `signals_supply` forecasts that "beat" on `cpi_vehicle_repair` at 0.95,
+  all of them pseudo-real-time (†), were exceeded at 29 of 203 origins, 14% where 5% is the aim.
 - `n_missing` counts the forecasts a model could not make, `n_reordered` the origins at which its quantile
   forecasts crossed and were sorted, and `share_vintage` the share of its scored forecasts made from real-time
   vintages (see below).
 
 ## Charts
 
+In all three charts `signals_supply` is marked † as in the table: the supply-chain index has no vintages and
+is revised, so every `signals_supply` bar, dot and line is a pseudo-real-time result (see
+[the real-time design](#the-real-time-design-and-its-limits)).
+
 ![Skill against own_history by target and model, 12 months ahead, full sample](results/skill.png)
 
 Full-sample skill against `own_history` at the 12-month horizon, one bar per model and one panel per
 quantile; bars to the left of zero are models with a higher loss than the benchmark. The two panels have
-different horizontal scales.
+different horizontal scales. The `signals_supply` bars (†) are pseudo-real-time, the three that are "beats"
+included.
 
 ![Skill with and without 2021-22, 12 months ahead](results/skill_with_and_without_2021_22.png)
 
 The same skill in the full sample (dot) and with 2021-22 left out (circle); a long line between the two means
-the result depends on that episode.
+the result depends on that episode. The `signals_supply` rows (†) are pseudo-real-time.
 
 ![ppi_construction_materials: 0.9 quantile forecasts and the outcome, 12 months ahead](results/forecast_vs_outcome.png)
 
 The 0.9 quantile forecasts of all five models for `ppi_construction_materials` 12 months ahead, against the
-outcome (black). The `signals_supply` line starts with the outcome of December 2009, its first 12-month
-forecast, and it and `signals` at times forecast far above anything that happened.
+outcome (black). The `signals_supply` line (†, pseudo-real-time) starts with the outcome of December 2009,
+its first 12-month forecast, and it and `signals` at times forecast far above anything that happened.
 
 ## What the targets are and are not
 
