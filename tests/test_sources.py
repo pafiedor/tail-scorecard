@@ -1,0 +1,420 @@
+import datetime as dt
+import io
+import math
+import zipfile
+
+import pandas as pd
+import pytest
+import requests
+
+from tail_scorecard import __version__, sources
+
+OPEN_END = pd.Timestamp("2262-01-01")
+COLUMNS = ["obs_date", "value", "realtime_start", "realtime_end"]
+
+
+class FakeResponse:
+    def __init__(self, status_code=200, payload=None, content=b""):
+        self.status_code = status_code
+        self._payload = payload
+        self.content = content
+
+    def json(self):
+        if self._payload is None:
+            raise ValueError("no JSON")
+        return self._payload
+
+
+class FakeGet:
+    """Returns the queued responses in order; an exception in the queue is raised. Records every call."""
+
+    def __init__(self, *responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def __call__(self, url, params):
+        self.calls.append((url, dict(params or {})))
+        response = self.responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+
+class FakeSleep:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, seconds):
+        self.calls.append(seconds)
+
+
+def obs(date, value, start, end):
+    return {"realtime_start": start, "realtime_end": end, "date": date, "value": value}
+
+
+def page(observations, count=None, offset=0, limit=100000):
+    count = len(observations) if count is None else count
+    return FakeResponse(200, {"count": count, "offset": offset, "limit": limit, "observations": observations})
+
+
+@pytest.fixture
+def key(monkeypatch):
+    monkeypatch.setenv("FRED_API_KEY", "SECRET123")
+    return "SECRET123"
+
+
+def test_vintages_parse_dates_values_and_open_end(key):
+    get = FakeGet(
+        page(
+            [
+                obs("2020-01-01", "100.0", "2020-02-14", "2020-03-12"),
+                obs("2020-01-01", "101.0", "2020-03-13", "9999-12-31"),
+            ]
+        )
+    )
+    frame = sources.fred_vintages("ABC", get=get)
+
+    assert list(frame.columns) == COLUMNS
+    assert len(frame) == 2
+    assert list(frame["obs_date"]) == [pd.Timestamp("2020-01-01")] * 2
+    assert list(frame["value"]) == [100.0, 101.0]
+    assert frame["value"].dtype == float
+    assert list(frame["realtime_start"]) == [pd.Timestamp("2020-02-14"), pd.Timestamp("2020-03-13")]
+    assert list(frame["realtime_end"]) == [pd.Timestamp("2020-03-12"), OPEN_END]
+    for column in ("obs_date", "realtime_start", "realtime_end"):
+        assert pd.api.types.is_datetime64_any_dtype(frame[column])
+
+    url, params = get.calls[0]
+    assert url == "https://api.stlouisfed.org/fred/series/observations"
+    assert params == {
+        "series_id": "ABC",
+        "api_key": key,
+        "file_type": "json",
+        "realtime_start": "1776-07-04",
+        "realtime_end": "9999-12-31",
+        "limit": 100000,
+        "offset": 0,
+    }
+
+
+def test_missing_value_becomes_nan(key):
+    get = FakeGet(
+        page(
+            [
+                obs("2020-01-01", ".", "2020-02-14", "9999-12-31"),
+                obs("2020-02-01", "3.5", "2020-03-13", "9999-12-31"),
+            ]
+        )
+    )
+    frame = sources.fred_vintages("ABC", get=get)
+    assert math.isnan(frame["value"].iloc[0])
+    assert frame["value"].iloc[1] == 3.5
+
+
+def test_paging_collects_every_page(key):
+    def rows(first_month, n):
+        months = pd.date_range(first_month, periods=n, freq="MS")
+        return [obs(m.strftime("%Y-%m-%d"), str(float(i)), "2020-02-14", "9999-12-31") for i, m in enumerate(months)]
+
+    get = FakeGet(
+        page(rows("2000-01-01", 3), count=250000, offset=0),
+        page(rows("2001-01-01", 3), count=250000, offset=100000),
+        page(rows("2002-01-01", 2), count=250000, offset=200000),
+    )
+    frame = sources.fred_vintages("ABC", get=get)
+
+    assert len(get.calls) == 3
+    assert [params["offset"] for _, params in get.calls] == [0, 100000, 200000]
+    assert all(params["limit"] == 100000 for _, params in get.calls)
+    assert len(frame) == 8
+    assert frame["obs_date"].iloc[-1] == pd.Timestamp("2002-02-01")
+
+
+def test_metadata_returns_the_series_entry(key):
+    entry = {"id": "ABC", "title": "A title", "frequency": "Monthly"}
+    get = FakeGet(FakeResponse(200, {"realtime_start": "2026-12-19", "realtime_end": "2026-12-19", "seriess": [entry]}))
+    assert sources.fred_metadata("ABC", get=get) == entry
+    url, params = get.calls[0]
+    assert url == "https://api.stlouisfed.org/fred/series"
+    assert params == {"series_id": "ABC", "api_key": key, "file_type": "json"}
+
+
+def test_missing_key_raises_without_echoing_anything(monkeypatch):
+    monkeypatch.delenv("FRED_API_KEY", raising=False)
+    get = FakeGet()
+    with pytest.raises(sources.SourceError) as caught:
+        sources.fred_vintages("ABC", get=get)
+    assert "FRED_API_KEY" in str(caught.value)
+    assert "\n" not in str(caught.value)
+    assert get.calls == []
+
+
+def test_rejected_key_message_does_not_contain_the_key(key):
+    payload = {"error_code": 400, "error_message": "Bad Request.  The value for variable api_key is not registered."}
+    get = FakeGet(FakeResponse(400, payload))
+    sleep = FakeSleep()
+    with pytest.raises(sources.SourceError) as caught:
+        sources.fred_vintages("ABC", get=get, sleep=sleep)
+    message = str(caught.value)
+    assert "SECRET123" not in message
+    assert "FRED_API_KEY" in message
+    assert "400" in message
+    assert "\n" not in message
+    assert len(get.calls) == 1
+    assert sleep.calls == []
+
+
+def test_error_message_echoing_the_key_is_scrubbed(key):
+    payload = {"error_code": 400, "error_message": "Bad Request. api_key=SECRET123 is not registered."}
+    with pytest.raises(sources.SourceError) as caught:
+        sources.fred_vintages("ABC", get=FakeGet(FakeResponse(400, payload)))
+    assert "SECRET123" not in str(caught.value)
+
+
+def test_rate_limit_is_retried(key):
+    get = FakeGet(
+        FakeResponse(429, {"error_code": 429, "error_message": "Too Many Requests."}),
+        FakeResponse(429, {"error_code": 429, "error_message": "Too Many Requests."}),
+        page([obs("2020-01-01", "1.0", "2020-02-14", "9999-12-31")]),
+    )
+    sleep = FakeSleep()
+    frame = sources.fred_vintages("ABC", get=get, sleep=sleep)
+    assert len(frame) == 1
+    assert len(get.calls) == 3
+    assert len(sleep.calls) == 2
+    assert sleep.calls[1] > sleep.calls[0] > 0
+
+
+def test_retries_stop_and_the_error_does_not_contain_the_key(key):
+    failure = requests.ConnectionError("failed: https://api.stlouisfed.org/fred/series?api_key=SECRET123&x=1")
+    get = FakeGet(*[failure] * sources.MAX_ATTEMPTS)
+    sleep = FakeSleep()
+    with pytest.raises(sources.SourceError) as caught:
+        sources.fred_vintages("ABC", get=get, sleep=sleep)
+    assert "SECRET123" not in str(caught.value)
+    assert caught.value.__cause__ is None
+    assert caught.value.__suppress_context__
+    assert len(get.calls) == sources.MAX_ATTEMPTS
+    assert len(sleep.calls) == sources.MAX_ATTEMPTS - 1
+
+
+def registry_frame(*rows):
+    return pd.DataFrame(rows, columns=["key", "source", "code"])
+
+
+def test_fetch_all_writes_a_cache_that_load_cache_reads_back(key, tmp_path):
+    cache = tmp_path / "cache"
+    get = FakeGet(page([obs("2020-01-01", ".", "2020-02-14", "2020-03-12")]))
+    status = sources.fetch_all(registry_frame(("target_a", "fred", "ABC")), cache, get=get)
+
+    assert status == {"target_a": "ok"}
+    assert sorted(p.name for p in cache.iterdir()) == ["target_a.parquet"]
+    loaded = sources.load_cache(cache)
+    assert list(loaded) == ["target_a"]
+    again = FakeGet(page([obs("2020-01-01", ".", "2020-02-14", "2020-03-12")]))
+    pd.testing.assert_frame_equal(loaded["target_a"], sources.fred_vintages("ABC", get=again))
+
+
+def test_failed_fetch_leaves_the_cache_unchanged(key, tmp_path):
+    existing = tmp_path / "target_a.parquet"
+    existing.write_bytes(b"the previous cache file")
+    failure = requests.ConnectionError("failed: https://api.stlouisfed.org/fred/series?api_key=SECRET123")
+    get = FakeGet(
+        page([obs("2020-01-01", "1.0", "2020-02-14", "9999-12-31")], count=200000),
+        *[failure] * sources.MAX_ATTEMPTS,
+        page([obs("2020-01-01", "2.0", "2020-02-14", "9999-12-31")]),
+    )
+    registry = registry_frame(("target_a", "fred", "ABC"), ("target_b", "fred", "DEF"))
+    status = sources.fetch_all(registry, tmp_path, get=get, sleep=FakeSleep())
+
+    assert existing.read_bytes() == b"the previous cache file"
+    assert status["target_b"] == "ok"
+    assert status["target_a"] != "ok"
+    assert "ABC" in status["target_a"]
+    assert "SECRET123" not in status["target_a"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["target_a.parquet", "target_b.parquet"]
+
+
+def test_failed_write_leaves_the_cache_unchanged(key, tmp_path, monkeypatch):
+    existing = tmp_path / "target_a.parquet"
+    existing.write_bytes(b"the previous cache file")
+
+    def broken_write(self, path, *args, **kwargs):
+        with open(path, "wb") as f:
+            f.write(b"half")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(pd.DataFrame, "to_parquet", broken_write)
+    get = FakeGet(page([obs("2020-01-01", "1.0", "2020-02-14", "9999-12-31")]))
+    status = sources.fetch_all(registry_frame(("target_a", "fred", "ABC")), tmp_path, get=get)
+
+    assert existing.read_bytes() == b"the previous cache file"
+    assert "disk full" in status["target_a"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["target_a.parquet"]
+
+
+def test_unknown_source_is_reported(tmp_path):
+    status = sources.fetch_all(registry_frame(("x", "elsewhere", "")), tmp_path, get=FakeGet())
+    assert "elsewhere" in status["x"]
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_load_cache_of_a_missing_directory_is_empty(tmp_path):
+    assert sources.load_cache(tmp_path / "absent") == {}
+
+
+# --- supply-chain index -------------------------------------------------------------------------------------------
+
+
+def test_gscpi_rows_are_found_by_content_not_position():
+    rows = [
+        ["A note about the index", "", "", ""],
+        ["", "", "", ""],
+        ["", "Date", "comment", "GSCPI"],
+        ["", dt.date(1998, 1, 31), "first", -0.5],
+        ["", dt.datetime(1998, 2, 28), "", 0.25],
+        ["", "31-Mar-1998", "", 1],
+        ["", dt.date(1998, 4, 30), "", "#N/A"],
+        ["", "", "", 7.0],
+    ]
+    frame = sources._gscpi_frame(
+        [("notes", [["text only"], ["more text"]]), ("data", rows)], pd.Timestamp("2026-12-19")
+    )
+
+    assert list(frame.columns) == COLUMNS
+    assert list(frame["obs_date"]) == [
+        pd.Timestamp("1998-01-01"),
+        pd.Timestamp("1998-02-01"),
+        pd.Timestamp("1998-03-01"),
+    ]
+    assert list(frame["value"]) == [-0.5, 0.25, 1.0]
+    assert frame["value"].dtype == float
+    assert set(frame["realtime_start"]) == {pd.Timestamp("2026-12-19")}
+    assert set(frame["realtime_end"]) == {OPEN_END}
+
+
+def test_gscpi_without_a_date_and_index_column_raises():
+    with pytest.raises(sources.SourceError):
+        sources._gscpi_frame([("notes", [["text only", 1.0], ["more text", 2.0]])], pd.Timestamp("2026-12-19"))
+
+
+def xlsx_bytes(cells):
+    """A minimal workbook with one sheet. `cells` maps a reference such as 'B3' to a str, float or date."""
+    epoch = dt.date(1899, 12, 30)
+    by_row = {}
+    for ref, value in cells.items():
+        if isinstance(value, dt.date):
+            xml = f'<c r="{ref}" s="1"><v>{(value - epoch).days}</v></c>'
+        elif isinstance(value, str):
+            xml = f'<c r="{ref}" t="inlineStr"><is><t>{value}</t></is></c>'
+        else:
+            xml = f'<c r="{ref}"><v>{value}</v></c>'
+        by_row.setdefault(int(ref[1:]), []).append(xml)
+    sheet_rows = "".join(f'<row r="{n}">{"".join(by_row[n])}</row>' for n in sorted(by_row))
+    main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pkg = "http://schemas.openxmlformats.org/package/2006"
+    ct = "application/vnd.openxmlformats-officedocument.spreadsheetml"
+    files = {
+        "[Content_Types].xml": (
+            f'<Types xmlns="{pkg}/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            f'<Override PartName="/xl/workbook.xml" ContentType="{ct}.sheet.main+xml"/>'
+            f'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="{ct}.worksheet+xml"/>'
+            f'<Override PartName="/xl/styles.xml" ContentType="{ct}.styles+xml"/>'
+            "</Types>"
+        ),
+        "_rels/.rels": (
+            f'<Relationships xmlns="{pkg}/relationships">'
+            f'<Relationship Id="rId1" Type="{rel}/officeDocument" Target="xl/workbook.xml"/>'
+            "</Relationships>"
+        ),
+        "xl/workbook.xml": (
+            f'<workbook xmlns="{main}" xmlns:r="{rel}">'
+            '<sheets><sheet name="GSCPI Monthly Data" sheetId="1" r:id="rId1"/></sheets></workbook>'
+        ),
+        "xl/_rels/workbook.xml.rels": (
+            f'<Relationships xmlns="{pkg}/relationships">'
+            f'<Relationship Id="rId1" Type="{rel}/worksheet" Target="worksheets/sheet1.xml"/>'
+            f'<Relationship Id="rId2" Type="{rel}/styles" Target="styles.xml"/>'
+            "</Relationships>"
+        ),
+        "xl/styles.xml": (
+            f'<styleSheet xmlns="{main}">'
+            '<fonts count="1"><font/></fonts><fills count="1"><fill/></fills><borders count="1"><border/></borders>'
+            '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+            '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            '<xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'
+            "</styleSheet>"
+        ),
+        "xl/worksheets/sheet1.xml": f'<worksheet xmlns="{main}"><sheetData>{sheet_rows}</sheetData></worksheet>',
+    }
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, text in files.items():
+            archive.writestr(name, '<?xml version="1.0" encoding="UTF-8"?>' + text)
+    return buffer.getvalue()
+
+
+def test_gscpi_latest_reads_the_workbook_and_stamps_the_fetch_date():
+    cells = {"A1": "Global Supply Chain Pressure Index", "B3": "Date", "C3": "GSCPI"}
+    months = pd.date_range("1998-01-31", periods=14, freq="ME")
+    for i, month in enumerate(months):
+        cells[f"B{4 + i}"] = month.date()
+        cells[f"C{4 + i}"] = i / 4 - 1
+    get = FakeGet(FakeResponse(200, content=xlsx_bytes(cells)))
+
+    before = pd.Timestamp.today().normalize()
+    frame = sources.gscpi_latest(get=get)
+    after = pd.Timestamp.today().normalize()
+
+    assert list(frame.columns) == COLUMNS
+    assert list(frame["obs_date"]) == list(pd.date_range("1998-01-01", periods=14, freq="MS"))
+    assert list(frame["value"]) == [i / 4 - 1 for i in range(14)]
+    assert frame["realtime_start"].nunique() == 1
+    assert before <= frame["realtime_start"].iloc[0] <= after
+    assert set(frame["realtime_end"]) == {OPEN_END}
+    url, params = get.calls[0]
+    assert url == "https://www.newyorkfed.org/medialibrary/research/interactives/gscpi/downloads/gscpi_data.xlsx"
+    assert "api_key" not in params
+
+
+def test_gscpi_that_is_not_a_workbook_raises_source_error():
+    with pytest.raises(sources.SourceError):
+        sources.gscpi_latest(get=FakeGet(FakeResponse(200, content=b"<html>not a workbook</html>")))
+
+
+def test_fetch_all_uses_the_supply_chain_source_without_a_key(monkeypatch, tmp_path):
+    monkeypatch.delenv("FRED_API_KEY", raising=False)
+    cells = {"A1": "Date", "B1": "GSCPI"}
+    for i, month in enumerate(pd.date_range("1998-01-31", periods=3, freq="ME")):
+        cells[f"A{2 + i}"] = month.date()
+        cells[f"B{2 + i}"] = float(i)
+    get = FakeGet(FakeResponse(200, content=xlsx_bytes(cells)))
+    status = sources.fetch_all(registry_frame(("supply_chain", "nyfed_gscpi", "")), tmp_path, get=get)
+    assert status == {"supply_chain": "ok"}
+    assert len(sources.load_cache(tmp_path)["supply_chain"]) == 3
+
+
+# --- default transport --------------------------------------------------------------------------------------------
+
+
+def test_default_get_sends_the_user_agent_and_a_timeout(monkeypatch):
+    seen = {}
+
+    def fake_requests_get(url, params=None, headers=None, timeout=None):
+        seen.update(url=url, params=params, headers=headers, timeout=timeout)
+        return "response"
+
+    monkeypatch.setattr(requests, "get", fake_requests_get)
+    monkeypatch.delenv("TAIL_SCORECARD_USER_AGENT", raising=False)
+    assert sources._default_get("https://example.org/x", {"a": 1}) == "response"
+    assert seen["headers"] == {
+        "User-Agent": f"tail-scorecard/{__version__} (+https://github.com/pafiedor/tail-scorecard)"
+    }
+    assert seen["timeout"] == 60
+    assert seen["params"] == {"a": 1}
+
+    monkeypatch.setenv("TAIL_SCORECARD_USER_AGENT", "my-agent/1")
+    sources._default_get("https://example.org/x", None)
+    assert seen["headers"] == {"User-Agent": "my-agent/1"}

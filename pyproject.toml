@@ -18,6 +18,7 @@ dependencies = [
     "requests>=2.31",
     "python-calamine>=0.2",
     "matplotlib>=3.8",
+    "pyarrow",
 ]
 
 [project.optional-dependencies]
