@@ -87,3 +87,15 @@ def test_gap_in_the_target_removes_the_rows_that_need_it():
     assert np.isnan(panel.loc[MONTHS[33], "infl3"])
     assert np.isnan(panel.loc[MONTHS[42], "infl12"])
     assert np.allclose(panel.loc[MONTHS[31], "infl3"], 3 * ONE_PER_CENT * 4)
+
+
+def test_predictor_with_no_values_gives_an_all_nan_column():
+    # Data known at an early origin can hold no observations of a predictor yet.
+    empty = pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    all_nan = flat(np.nan)
+    for missing in (empty, all_nan):
+        feats = features(growing_index(), missing, missing, missing)
+        assert feats.index.equals(MONTHS)
+        assert np.allclose(feats["infl12"].iloc[12:], 12 * ONE_PER_CENT)
+        for column in ("unrate", "oil12", "gscpi"):
+            assert feats[column].isna().all()

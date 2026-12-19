@@ -27,8 +27,11 @@ def log_change(index: pd.Series, months: int) -> pd.Series:
 
 
 def _carried(level: pd.Series | None, months: pd.DatetimeIndex) -> pd.Series:
-    """The last value known at each month, carried forward at most `MAX_CARRY_MONTHS`, on `months`."""
-    if level is None:
+    """The last value known at each month, carried forward at most `MAX_CARRY_MONTHS`, on `months`.
+
+    A series that is absent, empty or all NaN gives NaN at every month.
+    """
+    if level is None or level.isna().all():
         return pd.Series(np.nan, index=months)
     start = min(level.index.min(), months.min())
     end = max(level.index.max(), months.max())
@@ -38,15 +41,18 @@ def _carried(level: pd.Series | None, months: pd.DatetimeIndex) -> pd.Series:
 def features(target: pd.Series, unrate: pd.Series, oil: pd.Series, gscpi: pd.Series | None) -> pd.DataFrame:
     """One row per month of the target's range: `infl12`, `infl3`, `unrate`, `oil12`, `gscpi`."""
     months = _monthly(target).index
-    start = min(oil.index.min(), months.min())
-    end = max(oil.index.max(), months.max())
-    oil_level = _carried(oil, pd.date_range(start, end, freq="MS"))
+    if oil.isna().all():
+        oil12 = pd.Series(np.nan, index=months)
+    else:
+        start = min(oil.index.min(), months.min())
+        end = max(oil.index.max(), months.max())
+        oil12 = log_change(_carried(oil, pd.date_range(start, end, freq="MS")), 12).reindex(months)
     return pd.DataFrame(
         {
             "infl12": log_change(target, 12),
             "infl3": log_change(target, 3) * 4,
             "unrate": _carried(unrate, months),
-            "oil12": log_change(oil_level, 12).reindex(months),
+            "oil12": oil12,
             "gscpi": _carried(gscpi, months),
         },
         index=months,
