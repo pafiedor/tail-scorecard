@@ -194,6 +194,7 @@ def test_fetch_exits_0_when_every_series_is_fetched(tmp_path, monkeypatch, capsy
 
 
 def test_check_series_prints_and_writes_the_metadata_and_exits_1_on_a_problem(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
     fred = load_registry().query("source == 'fred'")
     titles = {row.code: " and ".join(row.title_must_contain.split(";")) for row in fred.itertuples()}
     wrong = fred["code"].iloc[1]
@@ -226,6 +227,7 @@ def test_check_series_prints_and_writes_the_metadata_and_exits_1_on_a_problem(tm
 
 
 def test_check_series_exits_0_when_every_series_is_as_described(tmp_path, monkeypatch):
+    monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
     fred = load_registry().query("source == 'fred'")
     titles = {row.code: " and ".join(row.title_must_contain.split(";")) for row in fred.itertuples()}
     monkeypatch.setattr(cli, "fred_metadata", lambda code: {**GOOD_METADATA, "title": titles[code]})
@@ -233,12 +235,41 @@ def test_check_series_exits_0_when_every_series_is_as_described(tmp_path, monkey
     assert main(["check-series", "--results", str(tmp_path)]) == 0
 
 
-def test_source_error_exits_2_with_one_line(tmp_path, monkeypatch, capsys):
-    def failing(code):
-        raise SourceError(f"FRED metadata for {code}: HTTP 500")
+def test_check_series_lists_a_failing_series_and_checks_the_rest(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
+    fred = load_registry().query("source == 'fred'")
+    titles = {row.code: " and ".join(row.title_must_contain.split(";")) for row in fred.itertuples()}
+    wrong = fred["code"].iloc[1]
+    asked = []
 
-    monkeypatch.setattr(cli, "fred_metadata", failing)
+    def fake_metadata(code):
+        asked.append(code)
+        if code == wrong:
+            raise SourceError(f"FRED metadata for {code}: HTTP 400: The series does not exist.")
+        return {**GOOD_METADATA, "title": titles[code]}
 
-    assert main(["check-series", "--results", str(tmp_path)]) == 2
+    monkeypatch.setattr(cli, "fred_metadata", fake_metadata)
 
-    assert "HTTP 500" in one_error_line(capsys)
+    assert main(["check-series", "--results", str(tmp_path)]) == 1
+
+    assert asked == list(fred["code"])
+    checked = pd.read_csv(tmp_path / "series_checked.csv", keep_default_na=False)
+    assert list(checked["code"]) == list(fred["code"])
+    failing = checked.iloc[1]
+    assert failing["result"] == f"FRED metadata for {wrong}: HTTP 400: The series does not exist."
+    assert [failing[field] for field in cli.METADATA_FIELDS] == ["", "", "", ""]
+    assert list(checked["result"] == "ok") == [code != wrong for code in fred["code"]]
+    out, err = capsys.readouterr()
+    assert "The series does not exist" in out
+    assert err == ""
+    assert FAKE_KEY not in out
+
+
+def test_check_series_without_a_key_exits_2_with_one_line(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("FRED_API_KEY", raising=False)
+    monkeypatch.setattr(requests, "get", lambda *args, **kwargs: pytest.fail("the network was used"))
+
+    assert main(["check-series", "--results", str(tmp_path / "out")]) == 2
+
+    assert "FRED_API_KEY" in one_error_line(capsys)
+    assert not (tmp_path / "out").exists()

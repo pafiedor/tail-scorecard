@@ -48,13 +48,22 @@ def _require_reading_rules() -> None:
         raise UsageError(f"{refusal}: git could not be run") from None
 
 
+def _require_key() -> None:
+    if not os.environ.get(KEY_VARIABLE, "").strip():
+        raise SourceError(f"{KEY_VARIABLE} is not set; set it to a FRED API key in the environment")
+
+
 def _check_series(args) -> int:
+    _require_key()
     rows = []
     for row in load_registry().to_dict("records"):
         if row["source"] != "fred":
             continue
-        metadata = fred_metadata(row["code"])
-        problems = check_series(row, metadata)
+        try:
+            metadata = fred_metadata(row["code"])
+            problems = check_series(row, metadata)
+        except SourceError as error:
+            metadata, problems = {}, [str(error)]
         checked = {"key": row["key"], "code": row["code"]}
         checked.update({field: str(metadata.get(field, "")) for field in METADATA_FIELDS})
         checked["result"] = "; ".join(problems) if problems else "ok"
@@ -68,8 +77,7 @@ def _check_series(args) -> int:
 
 
 def _fetch(args) -> int:
-    if not os.environ.get(KEY_VARIABLE, "").strip():
-        raise SourceError(f"{KEY_VARIABLE} is not set; set it to a FRED API key in the environment")
+    _require_key()
     status = fetch_all(load_registry(), args.data)
     for key, result in status.items():
         print(f"{key}: {result}")
