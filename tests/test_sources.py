@@ -418,3 +418,17 @@ def test_default_get_sends_the_user_agent_and_a_timeout(monkeypatch):
     monkeypatch.setenv("TAIL_SCORECARD_USER_AGENT", "my-agent/1")
     sources._default_get("https://example.org/x", None)
     assert seen["headers"] == {"User-Agent": "my-agent/1"}
+
+
+def test_rejected_key_is_its_own_kind_of_source_error(key):
+    payload = {"error_code": 400, "error_message": "Bad Request.  The value for variable api_key is not registered."}
+    with pytest.raises(sources.KeyRejected):
+        sources.fred_metadata("ABC", get=FakeGet(FakeResponse(400, payload)))
+    assert issubclass(sources.KeyRejected, sources.SourceError)
+
+
+def test_a_series_that_does_not_exist_is_not_a_rejected_key(key):
+    payload = {"error_code": 400, "error_message": "Bad Request.  The series does not exist."}
+    with pytest.raises(sources.SourceError) as caught:
+        sources.fred_metadata("ABC", get=FakeGet(FakeResponse(400, payload)))
+    assert not isinstance(caught.value, sources.KeyRejected)

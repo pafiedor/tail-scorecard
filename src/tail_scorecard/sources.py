@@ -42,6 +42,10 @@ class SourceError(Exception):
     """A source could not be read. The message is one line and never contains the API key."""
 
 
+class KeyRejected(SourceError):
+    """FRED refused the API key itself, so no request with it can succeed."""
+
+
 def _default_get(url, params):
     headers = {"User-Agent": os.environ.get(USER_AGENT_VARIABLE) or USER_AGENT}
     return requests.get(url, params=params, headers=headers, timeout=TIMEOUT_SECONDS)
@@ -88,7 +92,9 @@ def _request(url, params, get, sleep, what):
             problem = f"HTTP {status}: {detail}" if detail else f"HTTP {status}"
             if status != 429 and status < 500:
                 if "api_key" in detail:
-                    problem = f"the key in {KEY_VARIABLE} was rejected ({problem})"
+                    raise KeyRejected(
+                        _scrub(f"{what}: the key in {KEY_VARIABLE} was rejected ({problem})", secret)
+                    ) from None
                 raise SourceError(_scrub(f"{what}: {problem}", secret))
         if attempt < MAX_ATTEMPTS - 1:
             sleep(BACKOFF_SECONDS * 2**attempt)

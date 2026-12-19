@@ -12,7 +12,7 @@ from tail_scorecard import report
 from tail_scorecard.backtest import PREDICTORS, attach_outcomes, run_backtest
 from tail_scorecard.registry import check_series, load_registry
 from tail_scorecard.scoring import scorecard
-from tail_scorecard.sources import KEY_VARIABLE, SourceError, fetch_all, fred_metadata, load_cache
+from tail_scorecard.sources import KEY_VARIABLE, KeyRejected, SourceError, fetch_all, fred_metadata, load_cache
 
 READING_RULES = "docs/READING-RULES.md"
 README = "README.md"
@@ -54,6 +54,11 @@ def _require_key() -> None:
 
 
 def _check_series(args) -> int:
+    """List every FRED series with its metadata and what is wrong with it; 1 when any series has a problem.
+
+    A problem with one series is listed in its row. A rejected key is not one: it ends the command at once,
+    before the results file is written, and reaches `main` as an error.
+    """
     _require_key()
     rows = []
     for row in load_registry().to_dict("records"):
@@ -62,6 +67,8 @@ def _check_series(args) -> int:
         try:
             metadata = fred_metadata(row["code"])
             problems = check_series(row, metadata)
+        except KeyRejected:
+            raise
         except SourceError as error:
             metadata, problems = {}, [str(error)]
         checked = {"key": row["key"], "code": row["code"]}

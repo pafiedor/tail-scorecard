@@ -5,7 +5,7 @@ import pytest
 import requests
 from synthetic import make_cache
 
-from tail_scorecard import cli
+from tail_scorecard import cli, sources
 from tail_scorecard.backtest import FORECAST_COLUMNS
 from tail_scorecard.cli import main
 from tail_scorecard.registry import load_registry
@@ -273,3 +273,35 @@ def test_check_series_without_a_key_exits_2_with_one_line(tmp_path, monkeypatch,
 
     assert "FRED_API_KEY" in one_error_line(capsys)
     assert not (tmp_path / "out").exists()
+
+
+class RejectedKeyResponse:
+    status_code = 400
+
+    def json(self):
+        return {"error_code": 400, "error_message": "Bad Request.  The value for variable api_key is not registered."}
+
+
+@pytest.mark.parametrize("command", ["check-series", "all"])
+def test_rejected_key_exits_2_with_one_line_and_writes_nothing(repo, monkeypatch, capsys, command):
+    commit_rules(repo)
+    monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
+    calls = []
+
+    def rejecting_get(url, params):
+        calls.append(url)
+        return RejectedKeyResponse()
+
+    monkeypatch.setattr(sources, "_default_get", rejecting_get)
+    monkeypatch.setattr(cli, "fetch_all", lambda *args: pytest.fail("fetch ran after a rejected key"))
+
+    assert main([command, "--data", str(repo / "data"), "--results", str(repo / "out")]) == 2
+
+    out, err = capsys.readouterr()
+    assert "Traceback" not in err
+    assert len(err.splitlines()) == 1
+    assert "FRED_API_KEY" in err and "rejected" in err
+    assert out == ""
+    assert FAKE_KEY not in out + err
+    assert len(calls) == 1  # the first rejection ends the command
+    assert not (repo / "out").exists()
