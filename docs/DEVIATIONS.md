@@ -66,3 +66,37 @@ unchanged.
 This was decided before any score was read, on in-sample fit quality only: no pinball loss, skill score or
 comparison of forecasts with outcomes was computed or looked at, and the forecasts must be regenerated before
 scoring.
+
+## 2026-12-19: `signals_supply` has no forecast before 2008
+
+`results/scorecard.csv` counts 22 to 545 missing forecasts for `signals_supply` at the 3-month horizon and 31
+to 554 at the 12-month horizon, depending on the target: far more than 5% of its forecasts. This is not a fit
+that fails. The supply-chain index starts in 1998-01, and a quantile regression needs 120 complete training
+rows, each with the index and with an outcome already published at the origin. The first origin with 120 such
+rows is 2008-04-30 at the 3-month horizon and 2009-01-31 at the 12-month horizon, for every target. At every
+earlier origin `signals_supply` has no forecast, and the backtest keeps those rows as missing, as the design
+asks. The count is largest for the targets whose origins start earliest and smallest for
+`ppi_resi_inputs_goods`, whose first origin is in 2006.
+
+From its first forecast on, `signals_supply` has no missing forecast for four targets. For `cpi_medical` and
+`cpi_vehicle_repair` it has 2 of 224 at the 3-month horizon and 2 of 215 at the 12-month horizon, under 1%:
+the origins 2026-02-28 and 2026-11-30, at which `own_history` and `signals` have no forecast for those two
+targets either. No other model has a missing forecast anywhere else.
+
+Nothing was changed. The consequences are that `signals_supply` is scored on 203 or 204 origins at the
+12-month horizon (16 or 17 windows that do not overlap), all of them from 2009 on, and that its skill against
+a benchmark is measured on those origins only.
+
+## 2026-12-19: the Diebold-Mariano test rejects too often at 12 months
+
+Not a departure: a known property of the fixed method, recorded so that the p-values are read correctly. The
+design fixes the test of a loss difference as Diebold-Mariano with a Newey-West variance (Bartlett weights,
+lag of the horizon minus one), the Harvey-Leybourne-Newbold correction and Student's t. With 12-month windows
+that overlap, this variance estimate is too small in samples of this size. In the package's own simulation
+under the null of equal accuracy (`test_dm_has_close_to_nominal_size` in `tests/test_scoring.py`: 400 runs of
+300 origins at the 12-month horizon), 14% of the p-values are below 0.10 where 10% would be correct; with
+four other seeds the share was between 12% and 18%. The test accepts any share between 4% and 18%.
+
+The method was not changed, and neither was the wording threshold of p < 0.10: both were fixed before the
+backtest on real data. A p-value just under 0.10 at the 12-month horizon is therefore weaker evidence than it
+looks, and the README says so.

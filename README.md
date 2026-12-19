@@ -1,13 +1,257 @@
 # tail-scorecard
 
-A tested Python package that backtests tail forecasts of monthly series in real time, rebuilding the data as
-known at each forecast date, and scores them against cheap benchmarks. The first application is to six US
-insurance cost indices. The wording of the result below follows fixed rules in
-[docs/READING-RULES.md](docs/READING-RULES.md).
+When a model forecasts the upper tail of a monthly cost index 12 months ahead, using only what was known at
+the time, does it do better than a quantile regression on the index's own recent changes? This repository
+asks that of three models and six US cost indices that drive insurance claims costs, and words the answer by
+rules fixed before the backtest was run.
 
 <!-- result:start -->
+| Target | Quantile | Model | Against `own_history` | Skill | p-value | Skill without 2021-22 | Windows | Exceedances |
+|---|---|---|---|---|---|---|---|---|
+| `ppi_construction_materials` | 0.9 | `signals` | does not beat | -0.06 | 0.891 | -0.08 | 59 | 110 |
+| `ppi_construction_materials` | 0.9 | `signals_supply` † | does not beat | -0.39 | 0.994 | -0.68 | 17 | 22 |
+| `ppi_construction_materials` | 0.9 | `garch` | does not beat | +0.00 | 0.469 | -0.00 | 59 | 153 |
+| `ppi_construction_materials` | 0.95 | `signals` | does not beat | -0.08 | 0.921 | -0.11 | 59 | 73 |
+| `ppi_construction_materials` | 0.95 | `signals_supply` † | does not beat | -0.30 | 0.987 | -0.38 | 17 | 13 |
+| `ppi_construction_materials` | 0.95 | `garch` | does not beat | +0.04 | 0.308 | +0.03 | 59 | 103 |
+| `ppi_resi_inputs_goods` | 0.9 | `signals` | does not beat | -0.03 | 0.874 | -0.08 | 19 | 49 |
+| `ppi_resi_inputs_goods` | 0.9 | `signals_supply` † | does not beat | +0.16 | 0.199 | -0.16 | 17 | 29 |
+| `ppi_resi_inputs_goods` | 0.9 | `garch` | does not beat | +0.32 | 0.103 | -0.17 | 19 | 47 |
+| `ppi_resi_inputs_goods` | 0.95 | `signals` | does not beat | -0.05 | 0.892 | -0.03 | 19 | 37 |
+| `ppi_resi_inputs_goods` | 0.95 | `signals_supply` † | does not beat | +0.19 | 0.149 | -0.24 | 17 | 22 |
+| `ppi_resi_inputs_goods` | 0.95 | `garch` | beats only in 2021-22 | +0.49 | 0.096 | -0.24 | 19 | 31 |
+| `ahe_construction` | 0.9 | `signals` | does not beat | -0.14 | 0.888 | -0.08 | 59 | 76 |
+| `ahe_construction` | 0.9 | `signals_supply` † | does not beat | -0.54 | 0.826 | -0.09 | 17 | 39 |
+| `ahe_construction` | 0.9 | `garch` | does not beat | -0.24 | 0.998 | -0.27 | 59 | 7 |
+| `ahe_construction` | 0.95 | `signals` | does not beat | -0.32 | 0.971 | -0.24 | 59 | 49 |
+| `ahe_construction` | 0.95 | `signals_supply` † | does not beat | -1.08 | 0.881 | -0.28 | 17 | 27 |
+| `ahe_construction` | 0.95 | `garch` | does not beat | -0.23 | 1.000 | -0.24 | 59 | 1 |
+| `cpi_medical` | 0.9 | `signals` | does not beat | -0.39 | 0.974 | -0.43 | 62 | 165 |
+| `cpi_medical` | 0.9 | `signals_supply` † | beats | +0.24 | 0.000 | +0.22 | 16 | 27 |
+| `cpi_medical` | 0.9 | `garch` | does not beat | -1.08 | 1.000 | -1.20 | 62 | 205 |
+| `cpi_medical` | 0.95 | `signals` | does not beat | -0.49 | 0.969 | -0.55 | 62 | 117 |
+| `cpi_medical` | 0.95 | `signals_supply` † | beats | +0.27 | 0.001 | +0.33 | 16 | 21 |
+| `cpi_medical` | 0.95 | `garch` | does not beat | -1.31 | 1.000 | -1.42 | 62 | 196 |
+| `cpi_vehicle_repair` | 0.9 | `signals` | does not beat | -0.04 | 0.665 | -0.05 | 45 | 45 |
+| `cpi_vehicle_repair` | 0.9 | `signals_supply` † | does not beat | +0.16 | 0.249 | +0.16 | 16 | 47 |
+| `cpi_vehicle_repair` | 0.9 | `garch` | does not beat | -0.15 | 0.994 | -0.23 | 45 | 23 |
+| `cpi_vehicle_repair` | 0.95 | `signals` | does not beat | +0.10 | 0.197 | +0.04 | 45 | 22 |
+| `cpi_vehicle_repair` | 0.95 | `signals_supply` † | beats | +0.38 | 0.098 | +0.35 | 16 | 29 |
+| `cpi_vehicle_repair` | 0.95 | `garch` | beats | +0.09 | 0.039 | +0.06 | 45 | 16 |
+| `ahe_private` | 0.9 | `signals` | does not beat | -0.01 | 0.627 | -0.02 | 42 | 46 |
+| `ahe_private` | 0.9 | `signals_supply` † | does not beat | -0.66 | 0.954 | -0.38 | 17 | 56 |
+| `ahe_private` | 0.9 | `garch` | does not beat | -0.70 | 1.000 | -1.07 | 42 | 12 |
+| `ahe_private` | 0.95 | `signals` | does not beat | -0.01 | 0.574 | -0.02 | 42 | 30 |
+| `ahe_private` | 0.95 | `signals_supply` † | does not beat | -0.61 | 0.936 | -0.21 | 17 | 39 |
+| `ahe_private` | 0.95 | `garch` | does not beat | -0.51 | 0.988 | -0.97 | 42 | 5 |
+
+Of the 36 comparisons with `own_history` at the 12-month horizon: 4 "beats", 1 "beats only in 2021-22" and 31 "does not beat".
+
+† The supply-chain index has no vintages and is revised, so results using it are pseudo-real-time.
 <!-- result:end -->
 
-## Licence
+Four of the 36 comparisons are "beats", one is "beats only in 2021-22" and 31 are "does not beat"; no
+model beats `own_history` on any of the three property targets or on `ahe_private`, and `signals` beats it
+nowhere.
+Three of the four "beats" are `signals_supply`, on `cpi_medical` at the 0.9 and 0.95 quantiles and on
+`cpi_vehicle_repair` at 0.95: every forecast behind them is pseudo-real-time, each rests on 16 windows that
+do not overlap, and the vehicle-repair one has p = 0.098, just under the threshold of a test that rejects too
+often at this horizon. The fourth is `garch` on `cpi_vehicle_repair` at 0.95, with a skill of +0.09 over 45
+windows. With 36 comparisons judged at p < 0.10, some would pass by chance alone, so this is not evidence
+that the signals or a GARCH model add to a target's own history in general.
+
+## How to read the scorecard
+
+The table above is a part of [results/scorecard.csv](results/scorecard.csv): the 12-month horizon, the 0.9
+and 0.95 quantiles, and `signals`, `signals_supply` and `garch` against `own_history`. The file has all 360
+rows: six targets, two horizons (3 and 12 months), three quantiles (0.5, 0.9, 0.95), five models and two
+samples, with skill and p-value against both benchmarks.
+
+The models:
+
+| Model | What it is |
+|---|---|
+| `unconditional` | The quantiles of the target's past changes over the same horizon. A benchmark. |
+| `own_history` | Quantile regression on the target's own 12-month and 3-month changes. The benchmark in the table. |
+| `signals` | `own_history` plus the unemployment rate and the 12-month change in the oil price. |
+| `signals_supply` | `signals` plus the Global Supply Chain Pressure Index. |
+| `garch` | AR(1) with GARCH(1,1) Student-t errors on the monthly changes, simulated ahead (5,000 paths). |
+
+The columns:
+
+- **Skill** is one minus the ratio of the model's mean pinball loss to the benchmark's, on the origins (the
+  forecast dates) at which both were scored. Above zero, the model's loss is lower. It has no lower bound: a
+  skill of -1.08 is a loss about twice the benchmark's. `signals_supply` is scored only from 2009 on, so its
+  skill is measured on a different and much shorter period than the other models' for the same target.
+- **p-value** is the one-sided Diebold-Mariano p-value that the model's mean loss is lower than the
+  benchmark's; a small value favours the model. At 12 months the test rejects too often: in the package's own
+  simulation with no true difference, 12 to 18% of p-values fall below 0.10 where 10% would be correct (see
+  [docs/DEVIATIONS.md](docs/DEVIATIONS.md)). A p just under 0.10 at 12 months is weaker evidence than it
+  looks.
+- **Samples.** `full` is every scored forecast. `ex_2021_22` leaves out every forecast whose outcome window
+  touches 2021-01 to 2022-12. "Skill without 2021-22" is the skill in the second; it shows whether a result
+  rests on that one episode.
+- **Windows** (`n_windows`) is the number of scored origins divided by the horizon, rounded down: the number
+  of windows that do not overlap. Forecasts are made every month, so consecutive 12-month windows share 11
+  months and are far from independent. The window count is roughly the number of independent observations,
+  not the number of origins. In the table it is between 16 and 62. A 0.95 quantile is exceeded about once in
+  20 independent windows, so 16 to 19 windows (every `signals_supply` row and every `ppi_resi_inputs_goods`
+  row) is very little evidence about it, whatever the p-value says.
+- **Exceedances** is the number of scored origins at which the outcome was above the forecast. For a
+  calibrated forecast it is about 10% of the origins at the 0.9 quantile and 5% at 0.95; `hit_rate` and
+  `coverage_p` in the file give the share and a test of it. A low loss does not imply good coverage. The
+  0.95 forecast of `garch` for `ahe_construction` was exceeded at 1 of 708 origins and the one for
+  `cpi_medical` at 196 of 755. The `signals_supply` forecasts that "beat" on `cpi_vehicle_repair` at 0.95
+  were exceeded at 29 of 203 origins, 14% where 5% is the aim.
+- `n_missing` counts the forecasts a model could not make, `n_reordered` the origins at which its quantile
+  forecasts crossed and were sorted, and `share_vintage` the share of its scored forecasts made from real-time
+  vintages (see below).
+
+## Charts
+
+![Skill against own_history by target and model, 12 months ahead, full sample](results/skill.png)
+
+Full-sample skill against `own_history` at the 12-month horizon, one bar per model and one panel per
+quantile; bars to the left of zero are models with a higher loss than the benchmark. The two panels have
+different horizontal scales.
+
+![Skill with and without 2021-22, 12 months ahead](results/skill_with_and_without_2021_22.png)
+
+The same skill in the full sample (dot) and with 2021-22 left out (circle); a long line between the two means
+the result depends on that episode.
+
+![ppi_construction_materials: 0.9 quantile forecasts and the outcome, 12 months ahead](results/forecast_vs_outcome.png)
+
+The 0.9 quantile forecasts of all five models for `ppi_construction_materials` 12 months ahead, against the
+outcome (black). The `signals_supply` line starts with the outcome of December 2009, its first 12-month
+forecast, and it and `signals` at times forecast far above anything that happened.
+
+## What the targets are and are not
+
+Six monthly, not seasonally adjusted US indices from FRED, in two families. The forecast is of the log change
+of the index, in per cent, from the last month known at the origin to 3 or 12 months later.
+
+| Key | Family | Series | FRED code |
+|---|---|---|---|
+| `ppi_construction_materials` | property | Producer prices, construction materials | `WPUSI012011` |
+| `ppi_resi_inputs_goods` | property | Producer prices, goods inputs to residential construction | `WPUIP2311001` |
+| `ahe_construction` | property | Average hourly earnings, construction, production and nonsupervisory | `AHECONS` |
+| `cpi_medical` | casualty | Consumer prices, medical care | `CPIMEDNS` |
+| `cpi_vehicle_repair` | casualty | Consumer prices, motor vehicle maintenance and repair | `CUUR0000SETD` |
+| `ahe_private` | casualty | Average hourly earnings, total private, production and nonsupervisory | `CEU0500000008` |
+
+These are public cost indices: proxies for the economic part of claims inflation, the prices and wages that
+go into rebuilding a house, repairing a car or paying for treatment. They are not insurance claims data. They
+say nothing about litigation, claims handling, policyholder behaviour or any other trend in claims that is
+not a price or a wage. A result here is a result about forecasting these indices.
+
+The registry ([src/tail_scorecard/data/registry.csv](src/tail_scorecard/data/registry.csv)) names the series.
+One code was changed after the live check of the series: the candidate code for `ahe_construction` does not
+exist on FRED and was replaced by `AHECONS` (see [docs/DEVIATIONS.md](docs/DEVIATIONS.md)). No target was
+dropped for a short history ([results/notes.csv](results/notes.csv) is empty).
+
+## The real-time design, and its limits
+
+At each month end from the point where a target has 240 months of data, the backtest rebuilds every series as
+it was known on that day, builds the training panel from those series alone, and forecasts. Outcomes are
+taken afterwards from the latest data. A model needs 120 complete training rows; a forecast it cannot make is
+kept as missing and counted.
+
+"As it was known on that day" holds only where FRED's archive has vintages. A forecast made on or after the
+first vintage date of the target and of every predictor the model uses is read from the vintages. A forecast
+made before that uses the latest, revised data, cut off one month before the forecast date to allow for the
+publication lag. That is pseudo-real-time: the timing is right, the revisions are not. First vintage dates in
+FRED's archive, read from the API on 2026-12-19, and the share of scored 12-month forecasts that are
+real-time (`share_vintage` in the scorecard, full sample):
+
+| Target | Code | First vintage | `unconditional`, `own_history`, `garch` | `signals` | `signals_supply` |
+|---|---|---|---|---|---|
+| `ppi_construction_materials` | `WPUSI012011` | 2015-03-13 | 18% | 16% | 0% |
+| `ppi_resi_inputs_goods` | `WPUIP2311001` | 2015-03-13 | 55% | 47% | 0% |
+| `ahe_construction` | `AHECONS` | 2014-03-07 | 20% | 16% | 0% |
+| `cpi_medical` | `CPIMEDNS` | 2009-02-26 | 27% | 15% | 0% |
+| `cpi_vehicle_repair` | `CUUR0000SETD` | 2011-04-15 | 32% | 20% | 0% |
+| `ahe_private` | `CEU0500000008` | 2011-03-04 | 35% | 22% | 0% |
+
+The predictors: the unemployment rate (`UNRATE`) has vintages from 1960-03-15 and the oil price (`WTISPLC`)
+only from 2016-10-13, so no `signals` forecast is real-time before the end of October 2016.
+
+This is a material limit on the words "real time". Only for `ppi_resi_inputs_goods`, and there not for
+`signals`, is more than half of the scored forecasts real-time. No forecast made before 2009-02-26 is, for
+any target, so the long histories that give the window counts their size are pseudo-real-time.
+
+The supply-chain caveat is stronger. The Global Supply Chain Pressure Index of the Federal Reserve Bank of
+New York has no vintages at all and its history is revised when it is re-estimated, so every `signals_supply`
+forecast is pseudo-real-time: it uses values of the index that were not available in that form at the time.
+The index starts in 1998-01, so `signals_supply` has no 12-month forecast before 2009-01 (hence its large
+`n_missing`) and is scored on 203 or 204 origins, 16 or 17 windows. All three `signals_supply` "beats" carry
+both limits.
+
+## How to run it
+
+Python 3.10 or later. The source data are not in the repository; `fetch` downloads them with your own free
+FRED API key, read from the environment variable `FRED_API_KEY` and from nowhere else.
+
+```sh
+pip install -e ".[dev]"
+export FRED_API_KEY=...        # your own key
+
+tail-scorecard check-series    # compare each FRED series' metadata with the registry
+tail-scorecard fetch           # every vintage of every series, into a local cache
+tail-scorecard backtest        # the walk-forward backtest on the cached series
+tail-scorecard score           # results/scorecard.csv
+tail-scorecard report          # the charts, and the result block of this README
+```
+
+`tail-scorecard all` runs the five in that order and stops at the first that fails. `--data DIR` and
+`--results DIR` move the cache and the results; `backtest --targets KEY ...` runs a subset of the targets.
+`backtest` refuses to run unless `docs/READING-RULES.md` is committed and unmodified. `report` replaces only
+the text between the result markers of `README.md`. The tests (`pytest`) use synthetic data and need neither
+a key nor a network.
+
+A rerun on a later date will not reproduce the numbers exactly: there are more months, and the pseudo-real-time
+forecasts use whatever the latest revision is on the day of the fetch.
+
+## The wording rules
+
+The words "beats", "beats only in 2021-22" and "does not beat" follow
+[docs/READING-RULES.md](docs/READING-RULES.md):
+
+- "beats": skill above zero with a test p-value below 0.10 in the full sample, and skill still above zero
+  when 2021-22 is left out.
+- "beats only in 2021-22": the first holds and the second does not.
+- "does not beat": anything else.
+
+The rules were committed and pushed publicly on 2026-12-19, in commit
+[`2169e4b`](https://github.com/pafiedor/tail-scorecard/commit/2169e4b9ed8fd662dee862e42cecafd6fd007a33),
+before any backtest on real data, and the file has not been changed since. The result block is written by
+`tail-scorecard report` from the scorecard by those rules, not by hand.
+
+## Deviations
+
+[docs/DEVIATIONS.md](docs/DEVIATIONS.md) records, with date and reason, every departure from the design and
+every known property of it that a reader should have. In short:
+
+- `pyarrow` was added to the dependencies, for the cache.
+- The FRED endpoints were checked against the documentation; no change of method.
+- The code for `ahe_construction` was changed to `AHECONS` after the live series check.
+- A quantile regression that stops at the solver's iteration limit gives a forecast. This was decided on
+  in-sample fit only, before any score was read.
+- `signals_supply` has no forecast before 2008 (3-month horizon) or 2009 (12-month horizon), because the
+  supply-chain index starts in 1998.
+- The Diebold-Mariano test rejects too often at 12 months. The method and the threshold were not changed.
+
+## What is not included
+
+- Full predictive densities: three quantiles only.
+- Machine-learning quantile models.
+- Insurance claims data.
+- A euro-area application.
+- A dashboard.
+- The source data. Run `fetch` with your own key.
+
+## Licence and citation
 
 Code: MIT (see [LICENSE](LICENSE)). Results in `results/`: CC BY 4.0.
+
+To cite: Paweł Fiedor, *tail-scorecard*, version 0.1.0, 2026. https://github.com/pafiedor/tail-scorecard
