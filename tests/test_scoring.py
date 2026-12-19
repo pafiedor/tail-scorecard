@@ -234,3 +234,21 @@ def test_scorecard_tests_the_loss_difference_on_long_samples():
     assert signals["skill_vs_unconditional"] > 0
     assert signals["dm_p_vs_unconditional"] < 0.05
     assert 0 <= signals["coverage_p"] <= 1
+
+
+def test_dm_p_values_of_the_two_orderings_sum_to_one():
+    rng = np.random.default_rng(11)
+    a, b = rng.normal(size=60) ** 2, rng.normal(size=60) ** 2
+    for horizon in (1, 3):
+        low, high = sorted([dm_test(a, b, horizon), dm_test(b, a, horizon)])
+        assert 0 < low < 0.5 < high < 1
+        assert low + high == pytest.approx(1.0, abs=1e-12)
+
+
+def test_coverage_p_with_two_origins_is_the_cauchy_tail():
+    # Two origins, one exceedance, horizon 1: mean 0.5, variance 0.25, correction 0.5, so the statistic is
+    # (0.5 - 0.1) / sqrt(0.25 / 2) * sqrt(0.5) = 0.8, on one degree of freedom, where Student's t is the
+    # Cauchy distribution with upper tail 0.5 - arctan(t) / pi.
+    hit_rate, p = coverage_test([1.0, 0.0], [0.5, 0.5], 0.9, 1)
+    assert hit_rate == 0.5
+    assert p == pytest.approx(2 * (0.5 - np.arctan(0.8) / np.pi), abs=1e-12)

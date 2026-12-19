@@ -2,7 +2,7 @@
 
 import numpy as np
 import pandas as pd
-from scipy import stats
+from statsmodels.stats.contrast import ContrastResults
 
 BENCHMARKS = ("unconditional", "own_history")
 MIN_DM_PAIRS = 30
@@ -64,6 +64,11 @@ def _t_statistic(x: np.ndarray, horizon: int, null_mean: float = 0.0) -> float:
     return float((np.mean(x) - null_mean) / np.sqrt(variance / n) * np.sqrt(correction))
 
 
+def _two_sided_p(statistic: float, df: int) -> float:
+    """The two-sided p-value of `statistic` against Student's t with `df` degrees of freedom."""
+    return float(ContrastResults(t=statistic, df_denom=df).pvalue)
+
+
 def dm_test(loss_model, loss_bench, horizon: int) -> float:
     """The one-sided Diebold-Mariano p-value that the model's mean loss is lower than the benchmark's.
 
@@ -75,7 +80,8 @@ def dm_test(loss_model, loss_bench, horizon: int) -> float:
     statistic = _t_statistic(difference, horizon)
     if np.isnan(statistic):
         return np.nan
-    return float(stats.t.cdf(statistic, df=len(difference) - 1))
+    tail = _two_sided_p(statistic, len(difference) - 1) / 2
+    return tail if statistic <= 0 else 1 - tail
 
 
 def coverage_test(y, q, tau, horizon) -> tuple[float, float]:
@@ -91,7 +97,7 @@ def coverage_test(y, q, tau, horizon) -> tuple[float, float]:
     statistic = _t_statistic(hits, horizon, 1 - tau)
     if np.isnan(statistic):
         return hit_rate, np.nan
-    return hit_rate, float(2 * stats.t.sf(abs(statistic), df=len(hits) - 1))
+    return hit_rate, _two_sided_p(statistic, len(hits) - 1)
 
 
 def _touches_episode(rows: pd.DataFrame) -> pd.Series:
