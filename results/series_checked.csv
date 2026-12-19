@@ -1,0 +1,9 @@
+key,code,title,frequency,seasonal_adjustment,observation_start,result
+ppi_construction_materials,WPUSI012011,Producer Price Index by Commodity: Special Indexes: Construction Materials,Monthly,Not Seasonally Adjusted,1947-01-01,ok
+ppi_resi_inputs_goods,WPUIP2311001,"Producer Price Index by Commodity: Inputs to Industries: Net Inputs to Residential Construction, Goods",Monthly,Not Seasonally Adjusted,1986-06-01,ok
+ahe_construction,AHECONS,"Average Hourly Earnings of Production and Nonsupervisory Employees, Construction",Monthly,Not Seasonally Adjusted,1947-01-01,ok
+cpi_medical,CPIMEDNS,Consumer Price Index for All Urban Consumers: Medical Care in U.S. City Average,Monthly,Not Seasonally Adjusted,1935-03-01,ok
+cpi_vehicle_repair,CUUR0000SETD,Consumer Price Index for All Urban Consumers: Motor Vehicle Maintenance and Repair in U.S. City Average,Monthly,Not Seasonally Adjusted,1947-03-01,ok
+ahe_private,CEU0500000008,"Average Hourly Earnings of Production and Nonsupervisory Employees, Total Private",Monthly,Not Seasonally Adjusted,1964-01-01,ok
+unrate,UNRATE,Unemployment Rate,Monthly,Seasonally Adjusted,1948-01-01,ok
+oil,WTISPLC,Spot Crude Oil Price: West Texas Intermediate (WTI),Monthly,Not Seasonally Adjusted,1946-01-01,ok
