@@ -1,0 +1,10 @@
+key,family,role,description,source,code,title_must_contain,pub_lag_months
+ppi_construction_materials,property,target,"Producer prices, construction materials",fred,WPUSI012011,Construction Materials,1
+ppi_resi_inputs_goods,property,target,"Producer prices, goods inputs to residential construction",fred,WPUIP2311001,Residential Construction;Goods,1
+ahe_construction,property,target,"Average hourly earnings, construction, production and nonsupervisory",fred,CEU2000000008,Average Hourly Earnings;Construction,1
+cpi_medical,casualty,target,"Consumer prices, medical care",fred,CPIMEDNS,Medical Care,1
+cpi_vehicle_repair,casualty,target,"Consumer prices, motor vehicle maintenance and repair",fred,CUUR0000SETD,Motor Vehicle Maintenance and Repair,1
+ahe_private,casualty,target,"Average hourly earnings, total private, production and nonsupervisory",fred,CEU0500000008,Average Hourly Earnings;Total Private,1
+unrate,,predictor,Unemployment rate,fred,UNRATE,Unemployment Rate,1
+oil,,predictor,"Spot crude oil price, West Texas Intermediate",fred,WTISPLC,Crude Oil;West Texas Intermediate,1
+gscpi,,predictor,Global Supply Chain Pressure Index,nyfed_gscpi,,,1
