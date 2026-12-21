@@ -35,6 +35,12 @@ SUPPLY_MARK = "†"
 SUPPLY_WARNING = (
     f"{SUPPLY_MARK} The supply-chain index has no vintages and is revised, so results using it are pseudo-real-time."
 )
+SAME_ROWS_MARK = "‡"
+SAME_ROWS_VERDICT = "beats"
+SAME_ROWS_NOTE = (
+    f'{SAME_ROWS_MARK} See the section "A check made after the result": the same-rows check there was added after '
+    "the scorecard was read and changes no label."
+)
 
 CHART_QUANTILE = 0.9
 CHART_FAMILY = "property"
@@ -100,10 +106,13 @@ def _number(value: float, pattern: str) -> str:
     return "n/a" if pd.isna(value) else format(value, pattern)
 
 
-def result_markdown(scorecard: pd.DataFrame, notes: pd.DataFrame) -> str:
-    """The README's result block: the verdict table, the count of verdicts, the dropped targets, the warning.
+def result_markdown(scorecard: pd.DataFrame, notes: pd.DataFrame, same_rows_checked: bool = False) -> str:
+    """The README's result block: the count of verdicts, the verdict table, the dropped targets, the footnotes.
 
-    A result that uses the supply-chain index carries a mark, explained under the table.
+    A result that uses the supply-chain index carries a mark, explained under the table. With
+    `same_rows_checked`, which says that the same-rows check has been made, each of those results that reads
+    "beats" carries a second mark, and a footnote sends the reader to the README's section on the check. The
+    marks change no verdict.
     """
     table = verdict_table(scorecard)
     lines = [
@@ -111,8 +120,12 @@ def result_markdown(scorecard: pd.DataFrame, notes: pd.DataFrame) -> str:
         "| Windows | Exceedances |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
+    checked_rows = 0
     for row in table.itertuples(index=False):
         model = f"`{row.model}` {SUPPLY_MARK}" if row.model == SUPPLY_MODEL else f"`{row.model}`"
+        if same_rows_checked and row.model == SUPPLY_MODEL and row.verdict == SAME_ROWS_VERDICT:
+            model = f"{model} {SAME_ROWS_MARK}"
+            checked_rows += 1
         cells = [
             f"`{row.target}`",
             f"{row.quantile:g}",
@@ -127,15 +140,17 @@ def result_markdown(scorecard: pd.DataFrame, notes: pd.DataFrame) -> str:
         lines.append("| " + " | ".join(cells) + " |")
     counts = [f'{int((table["verdict"] == name).sum())} "{name}"' for name in VERDICTS]
     paragraphs = [
-        "\n".join(lines),
         f"Of the {len(table)} comparisons with `{BENCHMARK}` at the {HORIZON}-month horizon: "
         f"{counts[0]}, {counts[1]} and {counts[2]}.",
+        "\n".join(lines),
     ]
     dropped = [f"`{note.target}` was {note.note}." for note in notes.itertuples(index=False)]
     if dropped:
         paragraphs.append(" ".join(dropped))
     if (table["model"] == SUPPLY_MODEL).any():
         paragraphs.append(SUPPLY_WARNING)
+    if checked_rows:
+        paragraphs.append(SAME_ROWS_NOTE)
     return "\n\n".join(paragraphs)
 
 

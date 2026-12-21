@@ -1,4 +1,4 @@
-"""The command line: check-series, fetch, backtest, score, report, and all of them in that order."""
+"""The command line: check-series, fetch, backtest, score, report, same-rows, and all of them in that order."""
 
 import argparse
 import os
@@ -11,8 +11,18 @@ import pandas as pd
 from tail_scorecard import report
 from tail_scorecard.backtest import PREDICTORS, attach_outcomes, run_backtest
 from tail_scorecard.registry import check_series, load_registry
+from tail_scorecard.same_rows import same_rows_check, same_rows_forecasts
 from tail_scorecard.scoring import scorecard
-from tail_scorecard.sources import KEY_VARIABLE, KeyRejected, SourceError, fetch_all, fred_metadata, load_cache
+from tail_scorecard.sources import (
+    GSCPI_URL,
+    KEY_VARIABLE,
+    KeyRejected,
+    SourceError,
+    fetch_all,
+    fred_metadata,
+    gscpi_latest,
+    load_cache,
+)
 
 READING_RULES = "docs/READING-RULES.md"
 README = "README.md"
@@ -20,8 +30,14 @@ FORECASTS_FILE = "forecasts.parquet"
 NOTES_FILE = "notes.csv"
 SCORECARD_FILE = "scorecard.csv"
 SERIES_CHECKED_FILE = "series_checked.csv"
+SAME_ROWS_FILE = "same_rows_check.csv"
+INDEX_KEY = "gscpi"
+INDEX_SOURCE = "nyfed_gscpi"
 METADATA_FIELDS = ["title", "frequency", "seasonal_adjustment", "observation_start"]
-ALL_STEPS = ("check-series", "fetch", "backtest", "score", "report")
+SOURCE_FIELDS = ["source_url", "fetch_date", "observation_end"]  # filled for the series that has no metadata
+CHECKED_COLUMNS = ["key", "code", *METADATA_FIELDS, "result", *SOURCE_FIELDS]
+NO_METADATA = "no metadata to check"
+ALL_STEPS = ("check-series", "fetch", "backtest", "score", "report", "same-rows")
 
 
 class UsageError(Exception):
@@ -53,34 +69,63 @@ def _require_key() -> None:
         raise SourceError(f"{KEY_VARIABLE} is not set; set it to a FRED API key in the environment")
 
 
-def _check_series(args) -> int:
-    """List every FRED series with its metadata and what is wrong with it; 1 when any series has a problem.
+def _index_row(row: dict, data_dir: Path) -> tuple[dict, bool]:
+    """The supply-chain index's row of the series list, and whether it could be filled.
 
-    A problem with one series is listed in its row. A rejected key is not one: it ends the command at once,
-    before the results file is written, and reaches `main` as an error.
+    The source gives no metadata to check, so the row says where the data comes from, the day it was fetched
+    and the months it covers. These are read from the cached file when there is one, since that is the data a
+    backtest uses and its vintage date is the day it was fetched; otherwise the index is downloaded now.
+    """
+    checked = {"key": row["key"], "code": row["code"], **dict.fromkeys(METADATA_FIELDS, ""), "result": NO_METADATA}
+    checked.update(dict.fromkeys(SOURCE_FIELDS, ""))
+    checked["source_url"] = GSCPI_URL
+    cached = data_dir / f"{row['key']}.parquet"
+    try:
+        frame = pd.read_parquet(cached) if cached.is_file() else gscpi_latest()
+    except SourceError as error:
+        checked["result"] = str(error)
+        return checked, False
+    months = frame.loc[frame["value"].notna(), "obs_date"]
+    checked["fetch_date"] = f"{frame['realtime_start'].max():%Y-%m-%d}"
+    checked["observation_start"] = f"{months.min():%Y-%m-%d}"
+    checked["observation_end"] = f"{months.max():%Y-%m-%d}"
+    return checked, True
+
+
+def _check_series(args) -> int:
+    """List every series with what is wrong with it; 1 when any series has a problem.
+
+    A FRED series is listed with its metadata, compared with the registry. The supply-chain index has no
+    metadata: it is listed with its source address, the day it was fetched and the months it covers, and its
+    problem can only be that it could not be fetched. A problem with one series is listed in its row. A
+    rejected key is not one: it ends the command at once, before the results file is written, and reaches
+    `main` as an error.
     """
     _require_key()
-    rows = []
+    rows, sound = [], True
     for row in load_registry().to_dict("records"):
-        if row["source"] != "fred":
+        if row["source"] == INDEX_SOURCE:
+            checked, filled = _index_row(row, args.data)
+            sound = sound and filled
+        elif row["source"] == "fred":
+            try:
+                metadata = fred_metadata(row["code"])
+                problems = check_series(row, metadata)
+            except KeyRejected:
+                raise
+            except SourceError as error:
+                metadata, problems = {}, [str(error)]
+            checked = {"key": row["key"], "code": row["code"]}
+            checked.update({field: str(metadata.get(field, "")) for field in METADATA_FIELDS})
+            checked["result"] = "; ".join(problems) if problems else "ok"
+            sound = sound and not problems
+        else:
             continue
-        try:
-            metadata = fred_metadata(row["code"])
-            problems = check_series(row, metadata)
-        except KeyRejected:
-            raise
-        except SourceError as error:
-            metadata, problems = {}, [str(error)]
-        checked = {"key": row["key"], "code": row["code"]}
-        checked.update({field: str(metadata.get(field, "")) for field in METADATA_FIELDS})
-        checked["result"] = "; ".join(problems) if problems else "ok"
         rows.append(checked)
         print(" | ".join(checked.values()))
     args.results.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(rows, columns=["key", "code", *METADATA_FIELDS, "result"]).to_csv(
-        args.results / SERIES_CHECKED_FILE, index=False
-    )
-    return 0 if all(row["result"] == "ok" for row in rows) else 1
+    pd.DataFrame(rows, columns=CHECKED_COLUMNS).to_csv(args.results / SERIES_CHECKED_FILE, index=False)
+    return 0 if sound else 1
 
 
 def _fetch(args) -> int:
@@ -94,6 +139,15 @@ def _fetch(args) -> int:
     return 0
 
 
+def _cache(args) -> dict[str, pd.DataFrame]:
+    """The cached series, which must include every predictor."""
+    cache = load_cache(args.data) if args.data.is_dir() else {}
+    missing = [key for key in PREDICTORS if key not in cache]
+    if missing:
+        raise UsageError(f"{args.data} holds no cached series for {', '.join(missing)}; run fetch first")
+    return cache
+
+
 def _backtest(args) -> int:
     _require_reading_rules()
     registry = load_registry()
@@ -102,10 +156,7 @@ def _backtest(args) -> int:
     unknown = [target for target in targets or [] if target not in known]
     if unknown:
         raise UsageError(f"not a target in the registry: {', '.join(unknown)}")
-    cache = load_cache(args.data) if args.data.is_dir() else {}
-    missing = [key for key in PREDICTORS if key not in cache]
-    if missing:
-        raise UsageError(f"{args.data} holds no cached series for {', '.join(missing)}; run fetch first")
+    cache = _cache(args)
     forecasts, notes = run_backtest(cache, registry, targets)
     attach_outcomes(forecasts, cache).to_parquet(args.data / FORECASTS_FILE, index=False)
     args.results.mkdir(parents=True, exist_ok=True)
@@ -143,10 +194,24 @@ def _report(args) -> int:
     readme = Path(README)
     text = readme.read_text(encoding="utf-8") if readme.is_file() else ""
     if report.START_MARKER in text and report.END_MARKER in text:
-        report.update_readme(readme, report.result_markdown(card, notes))
+        checked = (args.results / SAME_ROWS_FILE).is_file()
+        report.update_readme(readme, report.result_markdown(card, notes, same_rows_checked=checked))
         print(f"{README}: result updated")
     else:
         print(f"{README}: no result markers here, left as it is")
+    return 0
+
+
+def _same_rows(args) -> int:
+    """Write the same-rows check: numbers only, beside the scorecard, which it reads and leaves as it is."""
+    _require_reading_rules()
+    cache = _cache(args)
+    forecasts = attach_outcomes(same_rows_forecasts(cache, load_registry()), cache)
+    published = args.results / SCORECARD_FILE
+    check = same_rows_check(forecasts, pd.read_csv(published) if published.is_file() else None)
+    args.results.mkdir(parents=True, exist_ok=True)
+    check.to_csv(args.results / SAME_ROWS_FILE, index=False)
+    print(f"{len(check)} rows in {args.results / SAME_ROWS_FILE}")
     return 0
 
 
@@ -165,15 +230,17 @@ COMMANDS = {
     "backtest": _backtest,
     "score": _score,
     "report": _report,
+    "same-rows": _same_rows,
     "all": _all,
 }
 HELP = {
-    "check-series": "compare each FRED series' metadata with the registry",
+    "check-series": "compare each FRED series' metadata with the registry, and list the supply-chain index",
     "fetch": "fetch every vintage of every series into the data directory",
     "backtest": "run the real-time backtest on the cached series",
     "score": "score the forecasts into the scorecard",
     "report": "write the charts and the README's result",
-    "all": "check-series, fetch, backtest, score and report, stopping at the first that fails",
+    "same-rows": "score the supply-chain model against benchmarks fitted on the rows it is fitted on",
+    "all": "check-series, fetch, backtest, score, report and same-rows, stopping at the first that fails",
 }
 
 

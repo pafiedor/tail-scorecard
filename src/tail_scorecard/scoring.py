@@ -100,14 +100,14 @@ def coverage_test(y, q, tau, horizon) -> tuple[float, float]:
     return hit_rate, _two_sided_p(statistic, len(hits) - 1)
 
 
-def _touches_episode(rows: pd.DataFrame) -> pd.Series:
+def touches_episode(rows: pd.DataFrame) -> pd.Series:
     """Whether the months after `base_month` up to and including `outcome_month` touch 2021-01 to 2022-12."""
     first = pd.PeriodIndex(rows["base_month"], freq="M") + 1
     last = pd.PeriodIndex(rows["outcome_month"], freq="M")
     return pd.Series((first <= EPISODE_LAST) & (last >= EPISODE_FIRST), index=rows.index)
 
 
-def _against(losses: pd.DataFrame, model: str, benchmark: str, horizon: int) -> tuple[float, float]:
+def against(losses: pd.DataFrame, model: str, benchmark: str, horizon: int) -> tuple[float, float]:
     """Skill and Diebold-Mariano p-value of `model` against `benchmark`, on the origins both were scored at."""
     if model == benchmark or benchmark not in losses or model not in losses:
         return np.nan, np.nan
@@ -141,7 +141,7 @@ def _score_group(group: pd.DataFrame, horizon: int, quantile: float) -> list[dic
             "share_vintage": (mine["mode"] == "vintage").mean() if len(mine) else np.nan,
         }
         for benchmark in BENCHMARKS:
-            row[f"skill_vs_{benchmark}"], row[f"dm_p_vs_{benchmark}"] = _against(losses, model, benchmark, horizon)
+            row[f"skill_vs_{benchmark}"], row[f"dm_p_vs_{benchmark}"] = against(losses, model, benchmark, horizon)
         rows.append(row)
     return rows
 
@@ -158,7 +158,7 @@ def scorecard(forecasts_with_outcomes: pd.DataFrame) -> pd.DataFrame:
     benchmark were both scored; both are NaN for a benchmark against itself.
     """
     data = forecasts_with_outcomes
-    in_sample = {"full": pd.Series(True, index=data.index), "ex_2021_22": ~_touches_episode(data)}
+    in_sample = {"full": pd.Series(True, index=data.index), "ex_2021_22": ~touches_episode(data)}
     rows = []
     for keys, group in data.groupby(GROUP_COLUMNS, sort=False, dropna=False):
         horizon, quantile = int(keys[2]), float(keys[3])

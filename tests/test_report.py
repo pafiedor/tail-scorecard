@@ -149,6 +149,61 @@ def test_result_has_no_supply_chain_warning_without_supply_chain_results():
     assert "dropped" not in text
 
 
+def test_the_count_of_verdicts_comes_before_the_table():
+    card = hand_scorecard(
+        score_rows("t1", "signals", 0.20, 0.01, 0.10),
+        score_rows("t1", "signals_supply", 0.20, 0.01, -0.10),
+    )
+
+    paragraphs = result_markdown(card, NO_NOTES).split("\n\n")
+
+    assert paragraphs[0] == (
+        'Of the 2 comparisons with `own_history` at the 12-month horizon: 1 "beats", 1 "beats only in 2021-22" '
+        'and 0 "does not beat".'
+    )
+    assert paragraphs[1].startswith("| Target |")
+    assert paragraphs[2].startswith("†")
+    assert len(paragraphs) == 3
+
+
+def mixed_scorecard():
+    return hand_scorecard(
+        score_rows("t1", "signals_supply", 0.20, 0.01, 0.10),  # beats
+        score_rows("t1", "garch", 0.20, 0.01, 0.10),  # beats, but not with the index
+        score_rows("t2", "signals_supply", 0.20, 0.01, -0.10),  # beats only in 2021-22
+        score_rows("t3", "signals_supply", -0.20, 0.90, 0.10),  # does not beat
+        score_rows("t3", "signals_supply", 0.30, 0.02, 0.20, quantile=0.95),  # beats
+    )
+
+
+def test_supply_chain_beats_are_marked_when_the_same_rows_check_exists():
+    plain = result_markdown(mixed_scorecard(), NO_NOTES)
+    marked = result_markdown(mixed_scorecard(), NO_NOTES, same_rows_checked=True)
+
+    assert "‡" not in plain
+    rows = [line for line in marked.splitlines() if line.startswith("|") and "‡" in line]
+    assert [line.split(" | ")[:4] for line in rows] == [
+        ["| `t1`", "0.9", "`signals_supply` † ‡", "beats"],
+        ["| `t3`", "0.95", "`signals_supply` † ‡", "beats"],
+    ]
+    (footnote,) = [line for line in marked.splitlines() if line.startswith("‡")]
+    assert '"A check made after the result"' in footnote
+    assert "same-rows check" in footnote
+    assert "added after the scorecard was read" in footnote
+    assert "changes no label" in footnote
+    assert marked.split("\n\n")[-1] == footnote  # under the supply-chain warning
+    assert marked.replace(" ‡", "").replace("\n\n" + footnote, "") == plain  # nothing else differs: no label does
+
+
+def test_no_same_rows_footnote_without_a_supply_chain_beat():
+    card = hand_scorecard(
+        score_rows("t1", "garch", 0.20, 0.01, 0.10),
+        score_rows("t2", "signals_supply", 0.20, 0.01, -0.10),
+    )
+
+    assert "‡" not in result_markdown(card, NO_NOTES, same_rows_checked=True)
+
+
 def test_update_readme_replaces_only_the_marked_block(tmp_path):
     readme = tmp_path / "README.md"
     readme.write_text(

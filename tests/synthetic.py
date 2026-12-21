@@ -92,3 +92,27 @@ def vintages_from(frame: pd.DataFrame, date: pd.Timestamp) -> pd.DataFrame:
     kept = frame[frame["realtime_end"] >= date].copy()
     kept["realtime_start"] = kept["realtime_start"].clip(lower=date)
     return kept.reset_index(drop=True)
+
+
+def make_level_shift_cache(months: int = 432, shift_at: int = 240, seed: int = 0) -> dict[str, pd.DataFrame]:
+    """One target, `target_a`, whose inflation steps down at month `shift_at`, and an index that starts there.
+
+    The target's log level is a trend plus noise around it; the trend rises 0.6 a month before the step and
+    0.1 a month from it on, and nothing else moves the target. The index is noise that has nothing to do with
+    the target, and it has no value before the step. So a model fitted only where the index exists is fitted
+    on the months after the step, and that alone sets it apart from one fitted on the whole history.
+    """
+    rng = np.random.default_rng(seed)
+    unrate = np.clip(_ar1(rng, months, 5.5, 0.97, 0.2), 2.0, None)
+    oil = 40 * np.exp(np.cumsum(0.06 * rng.standard_normal(months)))
+    index = rng.standard_normal(months)
+    trend = np.cumsum(np.where(np.arange(months) < shift_at, 0.6, 0.1))
+    level = 100 * np.exp((trend + 1.5 * rng.standard_normal(months)) / 100)
+    gscpi = _two_vintages(index, index)
+    gscpi = gscpi[gscpi["obs_date"] >= START + pd.DateOffset(months=shift_at)].reset_index(drop=True)
+    return {
+        "target_a": _two_vintages(level, level),
+        "unrate": _two_vintages(unrate, unrate),
+        "oil": _two_vintages(oil, oil),
+        "gscpi": gscpi,
+    }

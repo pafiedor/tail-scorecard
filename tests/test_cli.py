@@ -5,16 +5,35 @@ import pytest
 import requests
 from synthetic import make_cache
 
-from tail_scorecard import cli, sources
+from tail_scorecard import cli, same_rows, sources
 from tail_scorecard.backtest import FORECAST_COLUMNS
 from tail_scorecard.cli import main
 from tail_scorecard.registry import load_registry
+from tail_scorecard.scoring import SCORECARD_COLUMNS
 from tail_scorecard.sources import SourceError
 
 RULES = "docs/READING-RULES.md"
 README = "# Title\n\n<!-- result:start -->\n<!-- result:end -->\n\nAfter.\n"
 FAKE_KEY = "not-a-real-key-0123456789"
 GOOD_METADATA = {"frequency": "Monthly", "seasonal_adjustment": "Not Seasonally Adjusted", "observation_start": "X"}
+
+
+def gscpi_frame(first="1998-01-01", months=24, fetched="2026-12-19"):
+    """The supply-chain index in the cache format: one vintage, dated the day it was fetched."""
+    return pd.DataFrame(
+        {
+            "obs_date": pd.date_range(first, periods=months, freq="MS"),
+            "value": 0.5,
+            "realtime_start": pd.Timestamp(fetched),
+            "realtime_end": sources.OPEN_END,
+        }
+    )[sources.COLUMNS]
+
+
+@pytest.fixture(autouse=True)
+def no_index_download(monkeypatch):
+    """No test downloads the supply-chain index: a test that expects a download puts its own fake here."""
+    monkeypatch.setattr(cli, "gscpi_latest", lambda: pytest.fail("the supply-chain index was downloaded"))
 
 
 def git(repo, *args):
@@ -71,7 +90,7 @@ def test_all_runs_end_to_end_on_a_synthetic_cache(repo, capsys):
     for name in ("skill.png", "forecast_vs_outcome.png", "skill_with_and_without_2021_22.png"):
         assert (results / name).stat().st_size > 5000
     readme = (repo / "README.md").read_text(encoding="utf-8")
-    assert readme.startswith("# Title\n\n<!-- result:start -->\n|")
+    assert readme.startswith("# Title\n\n<!-- result:start -->\nOf the 6 comparisons")
     assert readme.endswith("<!-- result:end -->\n\nAfter.\n")
     assert "ppi_construction_materials" in readme
     assert "`cpi_medical` was dropped: not in the cache." in readme
@@ -95,6 +114,124 @@ def test_report_leaves_a_readme_without_markers_alone(repo, capsys):
 
     assert (repo / "README.md").read_text(encoding="utf-8") == "# Title\n"
     assert (results / "skill.png").exists()
+
+
+def hand_results(repo, verdicts):
+    """A cache with no forecasts and a scorecard of `signals_supply` rows that read as `verdicts` do."""
+    data, results = repo / "data", repo / "out"
+    data.mkdir()
+    results.mkdir()
+    pd.DataFrame(columns=[*FORECAST_COLUMNS, "outcome"]).to_parquet(data / "forecasts.parquet", index=False)
+    numbers = {"beats": (0.2, 0.01, 0.1), "does not beat": (-0.2, 0.9, -0.1)}
+    rows = []
+    for number, verdict in enumerate(verdicts):
+        skill, p_value, skill_ex = numbers[verdict]
+        shared = {"target": f"t{number}", "family": "property", "horizon": 12, "quantile": 0.9}
+        shared.update({"model": "signals_supply", "n_windows": 10, "exceedances": 7})
+        full = {"sample": "full", "skill_vs_own_history": skill, "dm_p_vs_own_history": p_value}
+        without = {"sample": "ex_2021_22", "skill_vs_own_history": skill_ex, "dm_p_vs_own_history": 0.5}
+        rows += [{**shared, **full}, {**shared, **without}]
+    pd.DataFrame(rows, columns=SCORECARD_COLUMNS).to_csv(results / "scorecard.csv", index=False)
+    pd.DataFrame(columns=["target", "note"]).to_csv(results / "notes.csv", index=False)
+    return ["--data", str(data), "--results", str(results)]
+
+
+def test_report_marks_the_supply_chain_beats_once_the_same_rows_check_is_there(repo):
+    where = hand_results(repo, ["beats", "does not beat"])
+
+    assert main(["report", *where]) == 0
+    before = (repo / "README.md").read_text(encoding="utf-8")
+    (repo / "out" / "same_rows_check.csv").write_text(",".join(same_rows.COLUMNS) + "\n", encoding="utf-8")
+    assert main(["report", *where]) == 0
+    after = (repo / "README.md").read_text(encoding="utf-8")
+
+    assert "‡" not in before
+    marked = [line for line in after.splitlines() if "‡" in line]
+    assert len(marked) == 2  # the row that beats, and the footnote
+    assert marked[0].startswith("| `t0` ") and "| beats |" in marked[0]
+    assert marked[1].startswith("‡ ")
+    assert after.replace(" ‡", "").replace("\n\n" + marked[1], "") == before
+    assert pd.read_csv(repo / "out" / "scorecard.csv").shape == (4, len(SCORECARD_COLUMNS))
+
+
+def test_same_rows_writes_the_check_beside_the_scorecard_and_leaves_the_scorecard_alone(repo, capsys):
+    """The index starts late here, as the real one does, so only the last few origins have a forecast with it."""
+    commit_rules(repo)
+    synthetic = make_cache(months=362)
+    index = synthetic["gscpi"]
+    synthetic["gscpi"] = index[index["obs_date"] >= index["obs_date"].min() + pd.DateOffset(months=232)]
+    data, results = repo / "data", repo / "out"
+    data.mkdir()
+    results.mkdir()
+    names = {"target_a": "cpi_medical", "unrate": "unrate", "oil": "oil", "gscpi": "gscpi"}
+    for key, name in names.items():
+        synthetic[key].to_parquet(data / f"{name}.parquet", index=False)
+    shared = {"target": "cpi_medical", "family": "casualty", "horizon": 3, "quantile": 0.9, "sample": "full"}
+    card = pd.DataFrame(
+        [{**shared, "model": "signals_supply", "skill_vs_own_history": 0.25, "skill_vs_unconditional": -0.5}],
+        columns=SCORECARD_COLUMNS,
+    )
+    card.to_csv(results / "scorecard.csv", index=False)
+    scorecard_before = (results / "scorecard.csv").read_bytes()
+
+    assert main(["same-rows", "--data", str(data), "--results", str(results)]) == 0
+
+    check = pd.read_csv(results / "same_rows_check.csv")
+    assert list(check.columns) == same_rows.COLUMNS
+    assert set(check["target"]) == {"cpi_medical"}
+    assert len(check) == 2 * 3 * 3
+    three = check[check["horizon"] == 3]
+    assert (three["n_origins"] > 0).all() and three["skill"].notna().all()
+    assert (check.loc[check["horizon"] == 12, "n_origins"] == 0).all()
+    published = three[three["quantile"] == 0.9].set_index("benchmark")["published_skill"]
+    assert published["own_history"] == 0.25 and published["unconditional"] == -0.5
+    assert pd.isna(published["signals"])
+    assert check["published_skill"].notna().sum() == 2
+    assert (results / "scorecard.csv").read_bytes() == scorecard_before
+    assert not (data / "forecasts.parquet").exists()  # the check keeps no forecasts of its own
+    out, err = capsys.readouterr()
+    assert "same_rows_check.csv" in out and err == ""
+
+
+def test_same_rows_refuses_without_committed_reading_rules(repo, capsys):
+    assert main(["same-rows", "--data", str(repo / "data"), "--results", str(repo / "out")]) == 2
+
+    assert RULES in one_error_line(capsys)
+    assert not (repo / "out").exists()
+
+
+def test_same_rows_needs_a_cache(repo, capsys):
+    commit_rules(repo)
+
+    assert main(["same-rows", "--data", str(repo / "data"), "--results", str(repo / "out")]) == 2
+
+    assert "run fetch first" in one_error_line(capsys)
+    assert not (repo / "out").exists()
+
+
+def test_same_rows_runs_without_a_scorecard(repo):
+    commit_rules(repo)
+    data, results = repo / "data", repo / "out"
+    data.mkdir()
+    for key in ("unrate", "oil", "gscpi"):
+        make_cache(months=12)[key].to_parquet(data / f"{key}.parquet", index=False)
+
+    assert main(["same-rows", "--data", str(data), "--results", str(results)]) == 0
+
+    check = pd.read_csv(results / "same_rows_check.csv")
+    assert list(check.columns) == same_rows.COLUMNS and len(check) == 0  # no target is in this cache
+
+
+def test_all_runs_the_same_rows_check_last(repo, monkeypatch):
+    commit_rules(repo)
+    ran = []
+    for name in list(cli.COMMANDS):
+        if name != "all":
+            monkeypatch.setitem(cli.COMMANDS, name, lambda args, name=name: ran.append(name) or 0)
+
+    assert main(["all"]) == 0
+
+    assert ran == ["check-series", "fetch", "backtest", "score", "report", "same-rows"]
 
 
 @pytest.mark.parametrize("state", ["untracked", "staged", "modified", "deleted"])
@@ -194,6 +331,7 @@ def test_fetch_exits_0_when_every_series_is_fetched(tmp_path, monkeypatch, capsy
 
 
 def test_check_series_prints_and_writes_the_metadata_and_exits_1_on_a_problem(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "gscpi_latest", gscpi_frame)
     monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
     fred = load_registry().query("source == 'fred'")
     titles = {row.code: " and ".join(row.title_must_contain.split(";")) for row in fred.itertuples()}
@@ -205,7 +343,7 @@ def test_check_series_prints_and_writes_the_metadata_and_exits_1_on_a_problem(tm
 
     monkeypatch.setattr(cli, "fred_metadata", fake_metadata)
 
-    assert main(["check-series", "--results", str(tmp_path / "out")]) == 1
+    assert main(["check-series", "--data", str(tmp_path / "data"), "--results", str(tmp_path / "out")]) == 1
 
     checked = pd.read_csv(tmp_path / "out" / "series_checked.csv", keep_default_na=False)
     assert list(checked.columns) == [
@@ -216,7 +354,12 @@ def test_check_series_prints_and_writes_the_metadata_and_exits_1_on_a_problem(tm
         "seasonal_adjustment",
         "observation_start",
         "result",
+        "source_url",
+        "fetch_date",
+        "observation_end",
     ]
+    checked = checked[checked["key"] != "gscpi"]
+    assert (checked[["source_url", "fetch_date", "observation_end"]] == "").all().all()
     assert list(checked["code"]) == list(fred["code"])
     assert list(checked["title"]) == [titles[code] for code in fred["code"]]
     assert list(checked["result"] == "ok") == [code != wrong for code in fred["code"]]
@@ -227,15 +370,17 @@ def test_check_series_prints_and_writes_the_metadata_and_exits_1_on_a_problem(tm
 
 
 def test_check_series_exits_0_when_every_series_is_as_described(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli, "gscpi_latest", gscpi_frame)
     monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
     fred = load_registry().query("source == 'fred'")
     titles = {row.code: " and ".join(row.title_must_contain.split(";")) for row in fred.itertuples()}
     monkeypatch.setattr(cli, "fred_metadata", lambda code: {**GOOD_METADATA, "title": titles[code]})
 
-    assert main(["check-series", "--results", str(tmp_path)]) == 0
+    assert main(["check-series", "--data", str(tmp_path / "data"), "--results", str(tmp_path)]) == 0
 
 
 def test_check_series_lists_a_failing_series_and_checks_the_rest(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "gscpi_latest", gscpi_frame)
     monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
     fred = load_registry().query("source == 'fred'")
     titles = {row.code: " and ".join(row.title_must_contain.split(";")) for row in fred.itertuples()}
@@ -250,10 +395,11 @@ def test_check_series_lists_a_failing_series_and_checks_the_rest(tmp_path, monke
 
     monkeypatch.setattr(cli, "fred_metadata", fake_metadata)
 
-    assert main(["check-series", "--results", str(tmp_path)]) == 1
+    assert main(["check-series", "--data", str(tmp_path / "data"), "--results", str(tmp_path)]) == 1
 
     assert asked == list(fred["code"])
     checked = pd.read_csv(tmp_path / "series_checked.csv", keep_default_na=False)
+    checked = checked[checked["key"] != "gscpi"]
     assert list(checked["code"]) == list(fred["code"])
     failing = checked.iloc[1]
     assert failing["result"] == f"FRED metadata for {wrong}: HTTP 400: The series does not exist."
@@ -263,6 +409,87 @@ def test_check_series_lists_a_failing_series_and_checks_the_rest(tmp_path, monke
     assert "The series does not exist" in out
     assert err == ""
     assert FAKE_KEY not in out
+
+
+def good_fred(monkeypatch):
+    monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
+    fred = load_registry().query("source == 'fred'")
+    titles = {row.code: " and ".join(row.title_must_contain.split(";")) for row in fred.itertuples()}
+    monkeypatch.setattr(cli, "fred_metadata", lambda code: {**GOOD_METADATA, "title": titles[code]})
+    return fred
+
+
+def index_row(path):
+    checked = pd.read_csv(path, keep_default_na=False, dtype=str)
+    assert list(checked["key"])[-1] == "gscpi" and list(checked["key"]).count("gscpi") == 1
+    return checked.iloc[-1]
+
+
+def test_check_series_lists_the_supply_chain_index_from_the_cache(tmp_path, monkeypatch, capsys):
+    """The cached file is the data the scorecard used: its vintage date is the day it was fetched."""
+    fred = good_fred(monkeypatch)
+    data = tmp_path / "data"
+    data.mkdir()
+    gscpi_frame(first="1998-01-01", months=30, fetched="2026-11-03").to_parquet(data / "gscpi.parquet", index=False)
+
+    assert main(["check-series", "--data", str(data), "--results", str(tmp_path / "out")]) == 0
+
+    row = index_row(tmp_path / "out" / "series_checked.csv")
+    assert row["source_url"] == sources.GSCPI_URL
+    assert row["fetch_date"] == "2026-11-03"
+    assert row["observation_start"] == "1998-01-01"
+    assert row["observation_end"] == "2000-06-01"
+    assert row["code"] == ""
+    assert row["result"] == "no metadata to check"
+    assert len(pd.read_csv(tmp_path / "out" / "series_checked.csv")) == len(fred) + 1
+    out = capsys.readouterr().out
+    assert sources.GSCPI_URL in out and "2026-11-03" in out
+
+
+def test_check_series_downloads_the_supply_chain_index_when_it_is_not_cached(tmp_path, monkeypatch):
+    good_fred(monkeypatch)
+    monkeypatch.setattr(cli, "gscpi_latest", lambda: gscpi_frame(first="1997-09-01", months=3, fetched="2026-12-19"))
+
+    assert main(["check-series", "--data", str(tmp_path / "nowhere"), "--results", str(tmp_path)]) == 0
+
+    row = index_row(tmp_path / "series_checked.csv")
+    assert (row["fetch_date"], row["observation_start"], row["observation_end"]) == (
+        "2026-12-19",
+        "1997-09-01",
+        "1997-11-01",
+    )
+    assert not (tmp_path / "nowhere").exists()  # the check stores no data
+
+
+def test_check_series_leaves_out_months_the_index_has_no_value_for(tmp_path, monkeypatch):
+    good_fred(monkeypatch)
+    frame = gscpi_frame(first="1998-01-01", months=6)
+    frame.loc[[0, 5], "value"] = float("nan")
+    monkeypatch.setattr(cli, "gscpi_latest", lambda: frame)
+
+    assert main(["check-series", "--data", str(tmp_path / "nowhere"), "--results", str(tmp_path)]) == 0
+
+    row = index_row(tmp_path / "series_checked.csv")
+    assert (row["observation_start"], row["observation_end"]) == ("1998-02-01", "1998-05-01")
+
+
+def test_check_series_lists_an_index_that_cannot_be_fetched_and_exits_1(tmp_path, monkeypatch, capsys):
+    fred = good_fred(monkeypatch)
+
+    def failing():
+        raise SourceError("supply-chain index: HTTP 503")
+
+    monkeypatch.setattr(cli, "gscpi_latest", failing)
+
+    assert main(["check-series", "--data", str(tmp_path / "nowhere"), "--results", str(tmp_path)]) == 1
+
+    row = index_row(tmp_path / "series_checked.csv")
+    assert row["result"] == "supply-chain index: HTTP 503"
+    assert row["source_url"] == sources.GSCPI_URL
+    assert (row["fetch_date"], row["observation_start"], row["observation_end"]) == ("", "", "")
+    checked = pd.read_csv(tmp_path / "series_checked.csv", keep_default_na=False)
+    assert list(checked["result"])[: len(fred)] == ["ok"] * len(fred)
+    assert capsys.readouterr().err == ""
 
 
 def test_check_series_without_a_key_exits_2_with_one_line(tmp_path, monkeypatch, capsys):
