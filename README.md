@@ -190,7 +190,7 @@ is revised, so every `signals_supply` bar, dot and line is a pseudo-real-time re
 Full-sample skill against `own_history` at the 12-month horizon, one bar per model and one panel per
 quantile; bars to the left of zero are models with a higher loss than the benchmark. The two panels have
 different horizontal scales. The `signals_supply` bars (†) are pseudo-real-time, the three that are "beats"
-included.
+included; two of those three do not survive [a check made after the result](#a-check-made-after-the-result).
 
 ![Skill with and without 2021-22, 12 months ahead](results/skill_with_and_without_2021_22.png)
 
@@ -262,7 +262,7 @@ first origin of any target is 1963-01-31, so the unemployment rate is read as it
 seasonal revisions included, in every forecast. The seasonal adjustment itself is still a departure from the
 design's preference.
 
-This is a material limit on the words "real time". Only for `ppi_resi_inputs_goods`, and there not for
+The thin vintage coverage is a material limit on the words "real time". Only for `ppi_resi_inputs_goods`, and there not for
 `signals`, is more than half of the scored forecasts real-time. No forecast made before 2009-02-26 is, for
 any target, so the long histories that give the window counts their size are pseudo-real-time.
 
@@ -271,7 +271,7 @@ New York has no vintages at all and its history is revised when it is re-estimat
 forecast is pseudo-real-time: it uses values of the index that were not available in that form at the time.
 The index starts in 1998-01, so `signals_supply` has no 12-month forecast before 2009-01 (hence its large
 `n_missing`) and is scored on 203 or 204 origins, 16 or 17 windows. All three `signals_supply` "beats" carry
-both limits.
+both limits, and two of them do not survive [a check made after the result](#a-check-made-after-the-result).
 
 ### A missing month
 
