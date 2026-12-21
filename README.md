@@ -6,6 +6,8 @@ asks that of three models and six US cost indices that drive insurance claims co
 rules fixed before the backtest was run.
 
 <!-- result:start -->
+Of the 36 comparisons with `own_history` at the 12-month horizon: 4 "beats", 1 "beats only in 2021-22" and 31 "does not beat".
+
 | Target | Quantile | Model | Against `own_history` | Skill | p-value | Skill without 2021-22 | Windows | Exceedances |
 |---|---|---|---|---|---|---|---|---|
 | `ppi_construction_materials` | 0.9 | `signals` | does not beat | -0.06 | 0.891 | -0.08 | 59 | 110 |
@@ -27,16 +29,16 @@ rules fixed before the backtest was run.
 | `ahe_construction` | 0.95 | `signals_supply` † | does not beat | -1.08 | 0.881 | -0.28 | 17 | 27 |
 | `ahe_construction` | 0.95 | `garch` | does not beat | -0.23 | 1.000 | -0.24 | 59 | 1 |
 | `cpi_medical` | 0.9 | `signals` | does not beat | -0.39 | 0.974 | -0.43 | 62 | 165 |
-| `cpi_medical` | 0.9 | `signals_supply` † | beats | +0.24 | 0.000 | +0.22 | 16 | 27 |
+| `cpi_medical` | 0.9 | `signals_supply` † ‡ | beats | +0.24 | 0.000 | +0.22 | 16 | 27 |
 | `cpi_medical` | 0.9 | `garch` | does not beat | -1.08 | 1.000 | -1.20 | 62 | 205 |
 | `cpi_medical` | 0.95 | `signals` | does not beat | -0.49 | 0.969 | -0.55 | 62 | 117 |
-| `cpi_medical` | 0.95 | `signals_supply` † | beats | +0.27 | 0.001 | +0.33 | 16 | 21 |
+| `cpi_medical` | 0.95 | `signals_supply` † ‡ | beats | +0.27 | 0.001 | +0.33 | 16 | 21 |
 | `cpi_medical` | 0.95 | `garch` | does not beat | -1.31 | 1.000 | -1.42 | 62 | 196 |
 | `cpi_vehicle_repair` | 0.9 | `signals` | does not beat | -0.04 | 0.665 | -0.05 | 45 | 45 |
 | `cpi_vehicle_repair` | 0.9 | `signals_supply` † | does not beat | +0.16 | 0.249 | +0.16 | 16 | 47 |
 | `cpi_vehicle_repair` | 0.9 | `garch` | does not beat | -0.15 | 0.994 | -0.23 | 45 | 23 |
 | `cpi_vehicle_repair` | 0.95 | `signals` | does not beat | +0.10 | 0.197 | +0.04 | 45 | 22 |
-| `cpi_vehicle_repair` | 0.95 | `signals_supply` † | beats | +0.38 | 0.098 | +0.35 | 16 | 29 |
+| `cpi_vehicle_repair` | 0.95 | `signals_supply` † ‡ | beats | +0.38 | 0.098 | +0.35 | 16 | 29 |
 | `cpi_vehicle_repair` | 0.95 | `garch` | beats | +0.09 | 0.039 | +0.06 | 45 | 16 |
 | `ahe_private` | 0.9 | `signals` | does not beat | -0.01 | 0.627 | -0.02 | 42 | 46 |
 | `ahe_private` | 0.9 | `signals_supply` † | does not beat | -0.66 | 0.954 | -0.38 | 17 | 56 |
@@ -45,9 +47,9 @@ rules fixed before the backtest was run.
 | `ahe_private` | 0.95 | `signals_supply` † | does not beat | -0.61 | 0.936 | -0.21 | 17 | 39 |
 | `ahe_private` | 0.95 | `garch` | does not beat | -0.51 | 0.988 | -0.97 | 42 | 5 |
 
-Of the 36 comparisons with `own_history` at the 12-month horizon: 4 "beats", 1 "beats only in 2021-22" and 31 "does not beat".
-
 † The supply-chain index has no vintages and is revised, so results using it are pseudo-real-time.
+
+‡ See the section "A check made after the result": the same-rows check there was added after the scorecard was read and changes no label.
 <!-- result:end -->
 
 Four of the 36 comparisons are "beats", one is "beats only in 2021-22" and 31 are "does not beat"; no
