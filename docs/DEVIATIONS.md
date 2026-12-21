@@ -100,3 +100,108 @@ four other seeds the share was between 12% and 18%. The test accepts any share b
 The method was not changed, and neither was the wording threshold of p < 0.10: both were fixed before the
 backtest on real data. A p-value just under 0.10 at the 12-month horizon is therefore weaker evidence than it
 looks, and the README says so.
+
+## 2026-12-21: the same-rows check, added after the scorecard was read
+
+Not part of the design. The scorecard was published and read on 2026-12-19; this check was added two days
+later, because the published skill of `signals_supply` against `own_history` compares a model fitted only on
+the training rows where the supply-chain index exists (from 1998) with a benchmark fitted on the target's
+full history. That skill mixes what the index adds with what a shorter estimation window does.
+
+`tail_scorecard.same_rows` refits three benchmarks at every origin on the training rows where the index is
+not missing (`own_history`, `signals` and `unconditional`, the backtest's own model functions, with the same
+minimum of 120 rows) and scores `signals_supply`, recomputed exactly as in the backtest, against each on the
+origins where both have a forecast and an outcome: skill, the Diebold-Mariano p-value, and skill without
+2021-22, for both horizons and all six targets. `tail-scorecard same-rows` writes
+`results/same_rows_check.csv`, 108 rows of numbers. The reading rules are not applied to that file: it has no
+label column and the code does not call `tail_scorecard.verdict`.
+
+It changes no label, no existing column of `results/scorecard.csv`, and nothing in `docs/READING-RULES.md`.
+The result block of the README gained a second mark (‡) on the three `signals_supply` rows labelled "beats"
+and a footnote, and its count sentence moved above the table; the words and numbers of the block are the same.
+`results/series_checked.csv` gained a row for the supply-chain index and three columns at the end
+(`source_url`, `fetch_date`, `observation_end`), blank for the FRED series.
+
+Outcome, 12 months ahead against `own_history` on the same rows, 203 origins (16 windows) each: for
+`cpi_medical` the skill is -0.02 (p = 0.551) at the 0.9 quantile and +0.08 (p = 0.369) at 0.95, where the
+published figures are +0.24 and +0.27; the two "beats" do not survive the check. For `cpi_vehicle_repair` at
+0.95 it is +0.50 (p = 0.056; +0.50 without 2021-22), where the published figure is +0.38; that one does. The
+labels stay as published.
+
+## 2026-12-21: real-time coverage is thin
+
+Not a departure: a property of the data, recorded here because the design is called real-time. A series is
+read from its vintages only at origins on or after its first vintage date in FRED's archive; before that the
+latest, revised values are used, cut off by the publication lag. First vintage dates in the cache fetched on
+2026-12-19: `WPUSI012011` and `WPUIP2311001` 2015-03-13, `AHECONS` 2014-03-07, `CPIMEDNS` 2009-02-26,
+`CUUR0000SETD` 2011-04-15, `CEU0500000008` 2011-03-04, `UNRATE` 1960-03-15, `WTISPLC` 2016-10-13. The
+supply-chain index has no vintages.
+
+The share of scored 12-month forecasts for which the target and every predictor were read from vintages
+(`share_vintage`, full sample), by target in the order of the registry: 18%, 55%, 20%, 27%, 32% and 35% for
+`unconditional`, `own_history` and `garch`; 16%, 47%, 16%, 15%, 20% and 22% for `signals`; 0% for
+`signals_supply` on every target. Only for `ppi_resi_inputs_goods`, and there not for `signals`, is it more
+than half. Every `signals_supply` forecast is pseudo-real-time.
+
+## 2026-12-21: the October 2025 value of the consumer-price targets is missing
+
+In the latest vintage of `CPIMEDNS` and of `CUUR0000SETD` the observation for 2025-10 is present and empty
+(published on 2025-12-18 together with November); September and November 2025 have values. Nothing is filled
+in, as the design asks. For `cpi_medical` and `cpi_vehicle_repair` this means:
+
+- no outcome for the 12-month forecast made at the origin 2024-11-30 or for the 3-month forecast made at
+  2025-08-31, which are therefore not scored;
+- no forecast from `own_history`, `signals` or `signals_supply` at the origins 2026-02-28 and 2026-11-30,
+  where the 3-month or the 12-month change at the last known month needs the missing value (the two missing
+  forecasts recorded in the entry on `signals_supply` above);
+- `signals_supply` is scored on 203 origins at the 12-month horizon for these two targets and on 204 for the
+  other four. Of its 215 origins from 2009-01-31 on, 11 have an outcome month after the end of the data for
+  the other targets; for these two, 2 have no forecast, 9 more have an outcome month after the end of the
+  data, and 1 has the missing outcome.
+
+The October 2025 value of `UNRATE` is empty as well. No forecast of another target is missing because of it.
+
+## 2026-12-21: `UNRATE` is seasonally adjusted
+
+The design prefers series that are not seasonally adjusted where both exist. The unemployment predictor,
+`UNRATE`, is seasonally adjusted (`results/series_checked.csv`); the other seven FRED series are not. `UNRATE`
+was the registry's code from the start; the registry has no field for seasonal adjustment, so the series
+check did not flag it and it was not recorded earlier. Seasonally adjusted data are revised each year with
+new seasonal factors. The vintages of `UNRATE` begin on 1960-03-15, before the first origin of any target
+(1963-01-31), and each series is read from its own vintages wherever it has them, so every forecast uses the
+unemployment rate as it stood at the origin. Nothing was changed.
+
+## 2026-12-21: a window is forecast and scored again when the archive shows no new month
+
+Not a departure: a property of the backtest as built. The origins are month ends. When the target as known at
+one month end has the same last month as at the month end before, the same window, from the same base month
+to the same outcome month, is forecast and scored a second time. In `data/forecasts.parquet` this is the case
+for 13 pairs of target and origin: `ppi_construction_materials` at 2015-05-31, 2015-06-30, 2015-07-31,
+2025-10-31 and 2025-12-31; `ppi_resi_inputs_goods` at 2015-05-31, 2015-06-30, 2025-10-31 and 2025-12-31;
+`ahe_construction` and `ahe_private` at 2025-10-31; `cpi_medical` and `cpi_vehicle_repair` at 2025-11-30.
+That is 390 of 105,660 rows (13 pairs, 2 horizons, 3 quantiles, 5 models), all scored.
+
+One label is sensitive to it: `garch` against `own_history` for `ppi_resi_inputs_goods`, 12 months ahead, 0.9
+quantile. As built: 235 origins, skill +0.32, p = 0.103, skill without 2021-22 -0.17, "does not beat".
+Scoring each window once, computed in a scratch script with the functions of `tail_scorecard.scoring` after
+keeping the first origin of each target, horizon, quantile, model and base month (keeping the last gives the
+same numbers): 231 origins, skill +0.33, p = 0.099, skill without 2021-22 -0.15, which under the reading
+rules would be "beats only in 2021-22". The scorecard and the published label, "does not beat", are left as
+built.
+
+## 2026-12-21: five of 36 p-values below 0.10, and a weak benchmark on the producer-price targets
+
+Two properties of the published result, recorded so that it is read correctly. Nothing was changed.
+
+Of the 36 full-sample p-values against `own_history` at the 12-month horizon (0.9 and 0.95 quantiles;
+`signals`, `signals_supply`, `garch`), 5 are below 0.10. With no model better than the benchmark, 3.6 would
+be expected at the nominal 10% and 4.3 to 6.5 at the 12 to 18% measured for this test in the entry above. The
+comparisons are not independent.
+
+`own_history` scores below `unconditional` at the 12-month horizon on both producer-price targets
+(`skill_vs_unconditional`, full sample): -0.04 at the 0.9 quantile and -0.13 at 0.95 for
+`ppi_construction_materials`; -0.09, -0.12 and -0.05 at 0.5, 0.9 and 0.95 for `ppi_resi_inputs_goods`, and
+-0.04 at 0.5 at the 3-month horizon. It is above zero for `ppi_construction_materials` at 0.5 at 12 months
+(+0.03) and at all three quantiles at 3 months, for `ppi_resi_inputs_goods` at 0.9 and 0.95 at 3 months, and
+everywhere on the other four targets. On the producer-price targets, skill against `own_history` at 12 months
+is therefore measured against a benchmark that is itself worse than the quantiles of past changes.
