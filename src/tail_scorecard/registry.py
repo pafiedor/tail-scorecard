@@ -24,15 +24,37 @@ def _cell(row, column: str) -> str:
     return str(row.get(column, "")).strip()
 
 
+def _wanted(row, column: str) -> list[str]:
+    """The parts, split by `;`, that the row's `column` asks for; none when the column is absent or empty."""
+    return [part.strip() for part in _cell(row, column).split(";") if part.strip()]
+
+
 def _lacks(row, column: str, metadata: dict, field: str) -> list[str]:
     """The problem when the metadata `field` lacks any of the parts, split by `;`, that the row's `column` asks for."""
     text = str(metadata.get(field, ""))
-    wanted = [part.strip() for part in _cell(row, column).split(";") if part.strip()]
-    missing = [part for part in wanted if part.lower() not in text.lower()]
+    missing = [part for part in _wanted(row, column) if part.lower() not in text.lower()]
     if not missing:
         return []
     name = field.replace("_", " ")
     return [f"{row['key']} ({row['code']}): {name} {text!r} lacks {'; '.join(repr(p) for p in missing)}"]
+
+
+def _adjustment(row, metadata: dict) -> list[str]:
+    """The problem with the seasonal adjustment: a part the row asks for is lacking, or the adjustment is negated.
+
+    "Not Seasonally Adjusted" contains "Seasonally Adjusted". So an adjustment that begins with the word "Not" is
+    a problem unless a part the row asks for begins with "Not" too; whatever the case of the letters.
+    """
+    wanted = _wanted(row, "seasonal_adjustment_must_contain")
+    text = str(metadata.get("seasonal_adjustment", ""))
+    negated = text.strip().lower().startswith("not ")
+    if wanted and negated and not any(part.lower().startswith("not") for part in wanted):
+        asked = "; ".join(repr(part) for part in wanted)
+        return [
+            f"{row['key']} ({row['code']}): seasonal adjustment {text!r} begins with 'Not', "
+            f"which {asked} does not ask for"
+        ]
+    return _lacks(row, "seasonal_adjustment_must_contain", metadata, "seasonal_adjustment")
 
 
 def check_series(row, metadata: dict, today: pd.Timestamp | None = None) -> list[str]:
@@ -41,7 +63,9 @@ def check_series(row, metadata: dict, today: pd.Timestamp | None = None) -> list
     The title and the frequency are always checked. A row may also name its own `frequency`, parts its units and
     its seasonal adjustment must contain (`units_must_contain`, `seasonal_adjustment_must_contain`), and
     `max_age_months`: the last observation may not be dated more than that many months before `today`, which is
-    the current date by default. A column that is absent or empty checks nothing.
+    the current date by default. A column that is absent or empty checks nothing. An adjustment that begins with
+    "Not" matches only a row that asks for one that does: "Seasonally Adjusted" is not found in "Not Seasonally
+    Adjusted".
     """
     problems = _lacks(row, "title_must_contain", metadata, "title")
     expected = _cell(row, "frequency") or EXPECTED_FREQUENCY
@@ -49,7 +73,7 @@ def check_series(row, metadata: dict, today: pd.Timestamp | None = None) -> list
     if not frequency.strip().lower().startswith(expected.lower()):
         problems.append(f"{row['key']} ({row['code']}): frequency {frequency!r}, expected {expected!r}")
     problems += _lacks(row, "units_must_contain", metadata, "units")
-    problems += _lacks(row, "seasonal_adjustment_must_contain", metadata, "seasonal_adjustment")
+    problems += _adjustment(row, metadata)
     max_age = _cell(row, "max_age_months")
     if max_age:
         today = pd.Timestamp.today().normalize() if today is None else today

@@ -17,6 +17,21 @@ The first name is the model, the second the benchmark. Everything else is report
 label: the other quantiles, every other comparison, skill by country, and scores for the panel that includes
 Ireland and Luxembourg.
 
+## What is forecast, and by which models
+
+For each country, the forecast is of the average annualised growth of real GDP over the next h quarters:
+400/h times the log change of real GDP over those quarters. h is 4 and 12. The outcome is measured in the
+latest vintage of GDP.
+
+The three models named above are pooled quantile regressions with country fixed effects, fitted on the same
+rows: at each origin, the training rows on which every predictor of every model is present.
+
+- `stress`: the country's own growth over the last 4 quarters and over the last quarter, and its financial
+  stress index, averaged over the quarter.
+- `bank_credit`: the `stress` model plus the 8-quarter change in bank credit to the private non-financial
+  sector, % of GDP, in points.
+- `total_credit`: the `stress` model plus the same change for credit from all lenders.
+
 ## Scoring
 
 - **Loss.** The pinball loss at the quantile, per country and origin. Origins are quarter ends. At each

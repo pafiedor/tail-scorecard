@@ -108,7 +108,7 @@ later, because the published skill of `signals_supply` against `own_history` com
 the training rows where the supply-chain index exists (from 1998) with a benchmark fitted on the target's
 full history. That skill mixes what the index adds with what a shorter estimation window does.
 
-`tail_scorecard.same_rows` refits three benchmarks at every origin on the training rows where the index is
+`tail_scorecard.us_costs.same_rows` refits three benchmarks at every origin on the training rows where the index is
 not missing (`own_history`, `signals` and `unconditional`, the backtest's own model functions, with the same
 minimum of 120 rows) and scores `signals_supply`, recomputed exactly as in the backtest, against each on the
 origins where both have a forecast and an outcome: skill, the Diebold-Mariano p-value, and skill without

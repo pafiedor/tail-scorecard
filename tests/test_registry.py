@@ -145,3 +145,40 @@ def test_empty_further_columns_check_nothing_and_leave_the_monthly_default():
     row = _quarterly_row(frequency="", units_must_contain="", seasonal_adjustment_must_contain="", max_age_months="")
     assert check_series(row, {"title": "t", "frequency": "Monthly", "observation_end": "1990-01-01"}, today=TODAY) == []
     assert "'Monthly'" in check_series(row, QUARTERLY, today=TODAY)[0]
+
+
+def _adjustment_problems(wanted, adjustment):
+    row = _quarterly_row(seasonal_adjustment_must_contain=wanted)
+    return check_series(row, {**QUARTERLY, "seasonal_adjustment": adjustment})
+
+
+def test_an_adjusted_series_is_not_found_in_one_that_is_not_adjusted():
+    problems = _adjustment_problems("Seasonally Adjusted", "Not Seasonally Adjusted")
+    assert len(problems) == 1
+    assert "gdp_xx (X): seasonal adjustment 'Not Seasonally Adjusted' begins with 'Not'" in problems[0]
+    assert "'Seasonally Adjusted'" in problems[0].split("begins with 'Not'")[1]
+
+
+@pytest.mark.parametrize(
+    ("wanted", "adjustment", "problems"),
+    [
+        ("Seasonally Adjusted", "Seasonally Adjusted", 0),
+        ("Seasonally Adjusted", "Seasonally Adjusted Annual Rate", 0),
+        ("seasonally adjusted", "Seasonally Adjusted Annual Rate", 0),
+        ("Not Seasonally Adjusted", "Not Seasonally Adjusted", 0),
+        ("not seasonally", "Not Seasonally Adjusted", 0),
+        ("Seasonally Adjusted", "not seasonally adjusted", 1),
+        ("seasonally adjusted", "NOT SEASONALLY ADJUSTED", 1),
+        ("Seasonally Adjusted; Annual Rate", "Not Seasonally Adjusted Annual Rate", 1),
+        ("Not Seasonally Adjusted", "Seasonally Adjusted", 1),  # still a contains check
+        ("Seasonally Adjusted", "Notionally Seasonally Adjusted", 0),  # "Not " is a word, not four letters
+        ("Seasonally Adjusted", "", 1),
+    ],
+)
+def test_the_adjustment_is_contained_and_a_negation_must_be_asked_for(wanted, adjustment, problems):
+    assert len(_adjustment_problems(wanted, adjustment)) == problems
+
+
+def test_units_are_still_a_plain_contains_check():
+    row = _quarterly_row(units_must_contain="Seasonally Adjusted")
+    assert check_series(row, {**QUARTERLY, "units": "Not Seasonally Adjusted"}) == []

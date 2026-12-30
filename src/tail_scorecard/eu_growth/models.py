@@ -90,10 +90,14 @@ def garch(
     return _table(forecasts, countries, quantiles)
 
 
+# the predictors of each pooled model, beside the country's own effect
+MODEL_COLUMNS: dict[str, tuple[str, ...]] = {
+    "own_history": ("growth4", "growth1"),
+    "stress": ("growth4", "growth1", "stress"),
+    "bank_credit": ("growth4", "growth1", "stress", "bank8"),
+    "total_credit": ("growth4", "growth1", "stress", "total8"),
+}
 MODELS: dict[str, PanelModel] = {
     "unconditional": unconditional,
-    "own_history": pooled(("growth4", "growth1")),
-    "stress": pooled(("growth4", "growth1", "stress")),
-    "bank_credit": pooled(("growth4", "growth1", "stress", "bank8")),
-    "total_credit": pooled(("growth4", "growth1", "stress", "total8")),
+    **{name: pooled(columns) for name, columns in MODEL_COLUMNS.items()},
 }
