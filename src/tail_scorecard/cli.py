@@ -1,4 +1,4 @@
-"""The command line: check-series, fetch, backtest, score, report, same-rows, and all of them in that order."""
+"""The command line: check-series, fetch, backtest, score, same-rows, report, and all of them in that order."""
 
 import argparse
 import os
@@ -37,7 +37,7 @@ METADATA_FIELDS = ["title", "frequency", "seasonal_adjustment", "observation_sta
 SOURCE_FIELDS = ["source_url", "fetch_date", "observation_end"]  # filled for the series that has no metadata
 CHECKED_COLUMNS = ["key", "code", *METADATA_FIELDS, "result", *SOURCE_FIELDS]
 NO_METADATA = "no metadata to check"
-ALL_STEPS = ("check-series", "fetch", "backtest", "score", "report", "same-rows")
+ALL_STEPS = ("check-series", "fetch", "backtest", "score", "same-rows", "report")
 
 
 class UsageError(Exception):
@@ -229,8 +229,8 @@ COMMANDS = {
     "fetch": _fetch,
     "backtest": _backtest,
     "score": _score,
-    "report": _report,
     "same-rows": _same_rows,
+    "report": _report,
     "all": _all,
 }
 HELP = {
@@ -238,9 +238,9 @@ HELP = {
     "fetch": "fetch every vintage of every series into the data directory",
     "backtest": "run the real-time backtest on the cached series",
     "score": "score the forecasts into the scorecard",
-    "report": "write the charts and the README's result",
     "same-rows": "score the supply-chain model against benchmarks fitted on the rows it is fitted on",
-    "all": "check-series, fetch, backtest, score, report and same-rows, stopping at the first that fails",
+    "report": "write the charts and the README's result",
+    "all": "check-series, fetch, backtest, score, same-rows and report, stopping at the first that fails",
 }
 
 

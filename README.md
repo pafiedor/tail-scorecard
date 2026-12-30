@@ -5,6 +5,10 @@ the time, does it do better than a quantile regression on the index's own recent
 asks that of three models and six US cost indices that drive insurance claims costs, and words the answer by
 rules fixed before the backtest was run.
 
+Outside signals do not beat a target's own history for these six indices. The one exception that survives a
+like-for-like check is the supply-chain index for vehicle repair costs, on 16 windows and pseudo-real-time
+data.
+
 <!-- result:start -->
 Of the 36 comparisons with `own_history` at the 12-month horizon: 4 "beats", 1 "beats only in 2021-22" and 31 "does not beat".
 
@@ -104,13 +108,14 @@ from zero. Against `signals` fitted on the same rows, the model that differs fro
 the index, the skill is negative at both quantiles (-0.07 and -0.12). On these numbers the published
 `cpi_medical` skill came from the shorter estimation window, not from the supply-chain index. At the 0.95
 quantile the same-rows skill without 2021-22 is +0.26, on 168 origins; the file gives no p-value for that
-subsample.
+subsample. Against same-rows `signals` the skill without 2021-22 is about zero and negative (-0.02), so the
++0.26 against `own_history` is not from the index.
 
 The `cpi_vehicle_repair` "beats" at 0.95 survives it. The same-rows skill is +0.50 with p = 0.056, and +0.50
-without 2021-22; against `signals` on the same rows it is +0.49 (p = 0.036). The earlier limits on this row
-still hold: 16 windows, pseudo-real-time forecasts, a 0.95 forecast exceeded at 29 of 203 origins, and a test
-that rejects too often at this horizon. At the 0.9 quantile, where the published label is "does not beat",
-the same-rows skill is +0.30 with p = 0.107.
+without 2021-22; against `signals` on the same rows it is +0.49 (p = 0.036), and +0.28 without 2021-22. The
+earlier limits on this row still hold: 16 windows, pseudo-real-time forecasts, a 0.95 forecast exceeded at 29
+of 203 origins, and a test that rejects too often at this horizon. At the 0.9 quantile, where the published
+label is "does not beat", the same-rows skill is +0.30 with p = 0.107.
 
 For the other four targets no 12-month comparison at the 0.9 or 0.95 quantile against same-rows `own_history`
 has a p-value below 0.10.
@@ -314,14 +319,13 @@ tail-scorecard check-series    # compare each FRED series' metadata with the reg
 tail-scorecard fetch           # every vintage of every series, into a local cache
 tail-scorecard backtest        # the walk-forward backtest on the cached series
 tail-scorecard score           # results/scorecard.csv
-tail-scorecard report          # the charts, and the result block of this README
 tail-scorecard same-rows       # results/same_rows_check.csv, the check made after the result
+tail-scorecard report          # the charts, and the result block of this README
 ```
 
 `tail-scorecard all` runs the six in that order and stops at the first that fails. `report` adds the ‡ marks
-and their footnote only when `results/same_rows_check.csv` exists, so in an empty results directory run
-`report` once more after `same-rows`. `--data DIR` and
-`--results DIR` move the cache and the results; `backtest --targets KEY ...` runs a subset of the targets.
+and their footnote only when `results/same_rows_check.csv` exists, so `same-rows` comes before it. `--data DIR`
+and `--results DIR` move the cache and the results; `backtest --targets KEY ...` runs a subset of the targets.
 `backtest` refuses to run unless `docs/READING-RULES.md` is committed and unmodified. `report` replaces only
 the text between the result markers of `README.md`. The tests (`pytest`) use synthetic data and need neither
 a key nor a network.

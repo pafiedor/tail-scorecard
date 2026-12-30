@@ -222,7 +222,11 @@ def test_same_rows_runs_without_a_scorecard(repo):
     assert list(check.columns) == same_rows.COLUMNS and len(check) == 0  # no target is in this cache
 
 
-def test_all_runs_the_same_rows_check_last(repo, monkeypatch):
+def test_all_runs_same_rows_before_report():
+    assert cli.ALL_STEPS.index("same-rows") < cli.ALL_STEPS.index("report")
+
+
+def test_all_runs_every_step_in_order_and_the_report_last(repo, monkeypatch):
     commit_rules(repo)
     ran = []
     for name in list(cli.COMMANDS):
@@ -231,7 +235,7 @@ def test_all_runs_the_same_rows_check_last(repo, monkeypatch):
 
     assert main(["all"]) == 0
 
-    assert ran == ["check-series", "fetch", "backtest", "score", "report", "same-rows"]
+    assert ran == ["check-series", "fetch", "backtest", "score", "same-rows", "report"]
 
 
 @pytest.mark.parametrize("state", ["untracked", "staged", "modified", "deleted"])
