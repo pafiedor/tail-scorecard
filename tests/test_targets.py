@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pandas as pd
 
-from tail_scorecard.targets import features, log_change, training_panel
+from tail_scorecard.us_costs.targets import features, log_change, training_panel
 
 MONTHS = pd.date_range("2000-01-01", periods=48, freq="MS", name="obs_date")
 ONE_PER_CENT = 100 * math.log(1.01)

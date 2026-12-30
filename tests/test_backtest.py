@@ -3,10 +3,10 @@ import pandas as pd
 import pytest
 from synthetic import PUB_LAG_MONTHS, START, TARGETS, make_cache, make_registry, vintages_from
 
-from tail_scorecard import backtest
-from tail_scorecard.backtest import attach_outcomes, run_backtest
-from tail_scorecard.models import MODELS
 from tail_scorecard.sources import OPEN_END
+from tail_scorecard.us_costs import backtest
+from tail_scorecard.us_costs.backtest import attach_outcomes, run_backtest
+from tail_scorecard.us_costs.models import MODELS
 
 T = pd.Timestamp
 COLUMNS = [

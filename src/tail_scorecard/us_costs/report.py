@@ -7,7 +7,7 @@ import pandas as pd
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
-from tail_scorecard.verdict import verdict
+from tail_scorecard.us_costs.verdict import verdict
 
 HORIZON = 12
 QUANTILES = (0.9, 0.95)

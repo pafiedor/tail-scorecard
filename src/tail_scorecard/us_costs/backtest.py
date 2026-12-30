@@ -11,9 +11,9 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from tail_scorecard import models
 from tail_scorecard.realtime import known_at, latest
-from tail_scorecard.targets import features, log_change, training_panel
+from tail_scorecard.us_costs import models
+from tail_scorecard.us_costs.targets import features, log_change, training_panel
 
 QUANTILES = (0.5, 0.9, 0.95)
 HORIZONS = (3, 12)

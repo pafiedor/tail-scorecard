@@ -1,6 +1,7 @@
 import pytest
 
-from tail_scorecard.verdict import verdict
+import tail_scorecard.verdict
+from tail_scorecard.us_costs.verdict import P_THRESHOLD, verdict
 
 
 @pytest.mark.parametrize(
@@ -16,3 +17,8 @@ from tail_scorecard.verdict import verdict
 )
 def test_verdict(skill_full, p_full, skill_ex, want):
     assert verdict(skill_full, p_full, skill_ex) == want
+
+
+def test_the_path_the_reading_rules_name_gives_the_same_function():
+    assert tail_scorecard.verdict.verdict is verdict
+    assert tail_scorecard.verdict.P_THRESHOLD == P_THRESHOLD

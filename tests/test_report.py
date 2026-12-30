@@ -4,9 +4,10 @@ import pytest
 from matplotlib.text import Text
 from synthetic import START, make_cache, make_registry
 
-from tail_scorecard import report
-from tail_scorecard.backtest import attach_outcomes, run_backtest
-from tail_scorecard.report import (
+from tail_scorecard.scoring import SCORECARD_COLUMNS, scorecard
+from tail_scorecard.us_costs import report
+from tail_scorecard.us_costs.backtest import attach_outcomes, run_backtest
+from tail_scorecard.us_costs.report import (
     SUPPLY_MARK,
     SUPPLY_WARNING,
     result_markdown,
@@ -14,7 +15,6 @@ from tail_scorecard.report import (
     verdict_table,
     write_charts,
 )
-from tail_scorecard.scoring import SCORECARD_COLUMNS, scorecard
 
 T0 = (START.to_period("M") + 279).end_time.normalize()
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"

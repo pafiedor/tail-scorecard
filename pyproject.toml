@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tail-scorecard"
 version = "0.1.0"
-description = "Real-time backtests of tail forecasts of monthly series, scored against cheap benchmarks."
+description = "Real-time backtests of tail forecasts of series, scored against cheap benchmarks."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

@@ -1,16 +1,18 @@
 import subprocess
+from pathlib import Path
 
 import pandas as pd
 import pytest
 import requests
 from synthetic import make_cache
 
-from tail_scorecard import cli, same_rows, sources
-from tail_scorecard.backtest import FORECAST_COLUMNS
+from tail_scorecard import apps, cli, sources
 from tail_scorecard.cli import main
 from tail_scorecard.registry import load_registry
 from tail_scorecard.scoring import SCORECARD_COLUMNS
 from tail_scorecard.sources import SourceError
+from tail_scorecard.us_costs import commands, same_rows
+from tail_scorecard.us_costs.backtest import FORECAST_COLUMNS
 
 RULES = "docs/READING-RULES.md"
 README = "# Title\n\n<!-- result:start -->\n<!-- result:end -->\n\nAfter.\n"
@@ -33,7 +35,7 @@ def gscpi_frame(first="1998-01-01", months=24, fetched="2026-12-19"):
 @pytest.fixture(autouse=True)
 def no_index_download(monkeypatch):
     """No test downloads the supply-chain index: a test that expects a download puts its own fake here."""
-    monkeypatch.setattr(cli, "gscpi_latest", lambda: pytest.fail("the supply-chain index was downloaded"))
+    monkeypatch.setattr(commands, "gscpi_latest", lambda: pytest.fail("the supply-chain index was downloaded"))
 
 
 def git(repo, *args):
@@ -223,15 +225,15 @@ def test_same_rows_runs_without_a_scorecard(repo):
 
 
 def test_all_runs_same_rows_before_report():
-    assert cli.ALL_STEPS.index("same-rows") < cli.ALL_STEPS.index("report")
+    assert commands.ALL_STEPS.index("same-rows") < commands.ALL_STEPS.index("report")
 
 
 def test_all_runs_every_step_in_order_and_the_report_last(repo, monkeypatch):
     commit_rules(repo)
     ran = []
-    for name in list(cli.COMMANDS):
+    for name in list(commands.COMMANDS):
         if name != "all":
-            monkeypatch.setitem(cli.COMMANDS, name, lambda args, name=name: ran.append(name) or 0)
+            monkeypatch.setitem(commands.COMMANDS, name, lambda args, name=name: ran.append(name) or 0)
 
     assert main(["all"]) == 0
 
@@ -265,7 +267,7 @@ def test_backtest_refuses_outside_a_git_repository(tmp_path, monkeypatch, capsys
 
 
 def test_all_checks_the_reading_rules_before_anything_else(repo, monkeypatch, capsys):
-    monkeypatch.setattr(cli, "fred_metadata", lambda code: pytest.fail("the network was used"))
+    monkeypatch.setattr(commands, "fred_metadata", lambda code: pytest.fail("the network was used"))
 
     assert main(["all"]) == 2
 
@@ -313,7 +315,7 @@ def test_fetch_reports_every_series_and_exits_2_when_one_fails(tmp_path, monkeyp
         seen["cache_dir"] = cache_dir
         return statuses
 
-    monkeypatch.setattr(cli, "fetch_all", fake_fetch_all)
+    monkeypatch.setattr(commands, "fetch_all", fake_fetch_all)
 
     assert main(["fetch", "--data", str(tmp_path / "data")]) == 2
 
@@ -327,7 +329,7 @@ def test_fetch_reports_every_series_and_exits_2_when_one_fails(tmp_path, monkeyp
 
 def test_fetch_exits_0_when_every_series_is_fetched(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
-    monkeypatch.setattr(cli, "fetch_all", lambda registry, cache_dir: {"unrate": "ok"})
+    monkeypatch.setattr(commands, "fetch_all", lambda registry, cache_dir: {"unrate": "ok"})
 
     assert main(["fetch", "--data", str(tmp_path)]) == 0
 
@@ -335,7 +337,7 @@ def test_fetch_exits_0_when_every_series_is_fetched(tmp_path, monkeypatch, capsy
 
 
 def test_check_series_prints_and_writes_the_metadata_and_exits_1_on_a_problem(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cli, "gscpi_latest", gscpi_frame)
+    monkeypatch.setattr(commands, "gscpi_latest", gscpi_frame)
     monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
     fred = load_registry().query("source == 'fred'")
     titles = {row.code: " and ".join(row.title_must_contain.split(";")) for row in fred.itertuples()}
@@ -345,7 +347,7 @@ def test_check_series_prints_and_writes_the_metadata_and_exits_1_on_a_problem(tm
         frequency = "Quarterly" if code == wrong else "Monthly"
         return {**GOOD_METADATA, "title": titles[code], "frequency": frequency, "notes": "long text"}
 
-    monkeypatch.setattr(cli, "fred_metadata", fake_metadata)
+    monkeypatch.setattr(commands, "fred_metadata", fake_metadata)
 
     assert main(["check-series", "--data", str(tmp_path / "data"), "--results", str(tmp_path / "out")]) == 1
 
@@ -374,17 +376,17 @@ def test_check_series_prints_and_writes_the_metadata_and_exits_1_on_a_problem(tm
 
 
 def test_check_series_exits_0_when_every_series_is_as_described(tmp_path, monkeypatch):
-    monkeypatch.setattr(cli, "gscpi_latest", gscpi_frame)
+    monkeypatch.setattr(commands, "gscpi_latest", gscpi_frame)
     monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
     fred = load_registry().query("source == 'fred'")
     titles = {row.code: " and ".join(row.title_must_contain.split(";")) for row in fred.itertuples()}
-    monkeypatch.setattr(cli, "fred_metadata", lambda code: {**GOOD_METADATA, "title": titles[code]})
+    monkeypatch.setattr(commands, "fred_metadata", lambda code: {**GOOD_METADATA, "title": titles[code]})
 
     assert main(["check-series", "--data", str(tmp_path / "data"), "--results", str(tmp_path)]) == 0
 
 
 def test_check_series_lists_a_failing_series_and_checks_the_rest(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cli, "gscpi_latest", gscpi_frame)
+    monkeypatch.setattr(commands, "gscpi_latest", gscpi_frame)
     monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
     fred = load_registry().query("source == 'fred'")
     titles = {row.code: " and ".join(row.title_must_contain.split(";")) for row in fred.itertuples()}
@@ -397,7 +399,7 @@ def test_check_series_lists_a_failing_series_and_checks_the_rest(tmp_path, monke
             raise SourceError(f"FRED metadata for {code}: HTTP 400: The series does not exist.")
         return {**GOOD_METADATA, "title": titles[code]}
 
-    monkeypatch.setattr(cli, "fred_metadata", fake_metadata)
+    monkeypatch.setattr(commands, "fred_metadata", fake_metadata)
 
     assert main(["check-series", "--data", str(tmp_path / "data"), "--results", str(tmp_path)]) == 1
 
@@ -407,7 +409,7 @@ def test_check_series_lists_a_failing_series_and_checks_the_rest(tmp_path, monke
     assert list(checked["code"]) == list(fred["code"])
     failing = checked.iloc[1]
     assert failing["result"] == f"FRED metadata for {wrong}: HTTP 400: The series does not exist."
-    assert [failing[field] for field in cli.METADATA_FIELDS] == ["", "", "", ""]
+    assert [failing[field] for field in commands.METADATA_FIELDS] == ["", "", "", ""]
     assert list(checked["result"] == "ok") == [code != wrong for code in fred["code"]]
     out, err = capsys.readouterr()
     assert "The series does not exist" in out
@@ -419,7 +421,7 @@ def good_fred(monkeypatch):
     monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
     fred = load_registry().query("source == 'fred'")
     titles = {row.code: " and ".join(row.title_must_contain.split(";")) for row in fred.itertuples()}
-    monkeypatch.setattr(cli, "fred_metadata", lambda code: {**GOOD_METADATA, "title": titles[code]})
+    monkeypatch.setattr(commands, "fred_metadata", lambda code: {**GOOD_METADATA, "title": titles[code]})
     return fred
 
 
@@ -452,7 +454,8 @@ def test_check_series_lists_the_supply_chain_index_from_the_cache(tmp_path, monk
 
 def test_check_series_downloads_the_supply_chain_index_when_it_is_not_cached(tmp_path, monkeypatch):
     good_fred(monkeypatch)
-    monkeypatch.setattr(cli, "gscpi_latest", lambda: gscpi_frame(first="1997-09-01", months=3, fetched="2026-12-19"))
+    index = gscpi_frame(first="1997-09-01", months=3, fetched="2026-12-19")
+    monkeypatch.setattr(commands, "gscpi_latest", lambda: index)
 
     assert main(["check-series", "--data", str(tmp_path / "nowhere"), "--results", str(tmp_path)]) == 0
 
@@ -469,7 +472,7 @@ def test_check_series_leaves_out_months_the_index_has_no_value_for(tmp_path, mon
     good_fred(monkeypatch)
     frame = gscpi_frame(first="1998-01-01", months=6)
     frame.loc[[0, 5], "value"] = float("nan")
-    monkeypatch.setattr(cli, "gscpi_latest", lambda: frame)
+    monkeypatch.setattr(commands, "gscpi_latest", lambda: frame)
 
     assert main(["check-series", "--data", str(tmp_path / "nowhere"), "--results", str(tmp_path)]) == 0
 
@@ -483,7 +486,7 @@ def test_check_series_lists_an_index_that_cannot_be_fetched_and_exits_1(tmp_path
     def failing():
         raise SourceError("supply-chain index: HTTP 503")
 
-    monkeypatch.setattr(cli, "gscpi_latest", failing)
+    monkeypatch.setattr(commands, "gscpi_latest", failing)
 
     assert main(["check-series", "--data", str(tmp_path / "nowhere"), "--results", str(tmp_path)]) == 1
 
@@ -524,7 +527,7 @@ def test_rejected_key_exits_2_with_one_line_and_writes_nothing(repo, monkeypatch
         return RejectedKeyResponse()
 
     monkeypatch.setattr(sources, "_default_get", rejecting_get)
-    monkeypatch.setattr(cli, "fetch_all", lambda *args: pytest.fail("fetch ran after a rejected key"))
+    monkeypatch.setattr(commands, "fetch_all", lambda *args: pytest.fail("fetch ran after a rejected key"))
 
     assert main([command, "--data", str(repo / "data"), "--results", str(repo / "out")]) == 2
 
@@ -536,3 +539,60 @@ def test_rejected_key_exits_2_with_one_line_and_writes_nothing(repo, monkeypatch
     assert FAKE_KEY not in out + err
     assert len(calls) == 1  # the first rejection ends the command
     assert not (repo / "out").exists()
+
+
+def test_app_defaults_to_us_costs():
+    args = cli._parser().parse_args(["score"])
+    assert args.app == "us-costs" and args.data == Path("data") and args.results == Path("results")
+
+
+def test_unknown_app_is_a_usage_error(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["--app", "nope", "score"])
+
+    assert "argument --app: invalid choice: 'nope'" in capsys.readouterr().err
+
+
+def test_app_is_named_before_the_command(tmp_path, capsys):
+    assert main(["--app", "us-costs", "score", "--data", str(tmp_path), "--results", str(tmp_path)]) == 2
+
+    assert "backtest" in one_error_line(capsys)
+
+
+def test_an_application_gives_the_default_directories_and_the_commands():
+    application = apps.Application(
+        name="other",
+        rules="docs/OTHER.md",
+        data=Path("data/other"),
+        results=Path("results/other"),
+        commands={"score": lambda args: 7},
+        help={"score": "score it"},
+        all_steps=("score",),
+    )
+
+    args = cli._parser(application).parse_args(["--app", "us-costs", "score"])
+
+    assert args.data == Path("data/other") and args.results == Path("results/other")
+    assert cli._parser(application).parse_args(["score", "--data", "x"]).data == Path("x")
+    with pytest.raises(SystemExit):
+        cli._parser(application).parse_args(["fetch"])
+
+
+def test_us_costs_is_the_first_application():
+    application = apps.APPLICATIONS["us-costs"]
+
+    assert application.name == "us-costs" and application.rules == RULES
+    assert application.data == Path("data") and application.results == Path("results")
+    assert application.commands is commands.COMMANDS and application.help is commands.HELP
+    assert set(application.help) == set(application.commands)
+    assert application.all_steps == commands.ALL_STEPS
+
+
+def test_the_guard_takes_the_rules_file(repo):
+    other = "docs/OTHER-RULES.md"
+    (repo / other).write_text("# Other rules\n", encoding="utf-8")
+    commit_rules(repo)
+
+    cli.require_reading_rules(RULES)
+    with pytest.raises(cli.UsageError, match=other):
+        cli.require_reading_rules(other)

@@ -6,8 +6,8 @@ import pandas as pd
 from arch.univariate.base import ARCHModel
 from statsmodels.tools.sm_exceptions import IterationLimitWarning
 
-from tail_scorecard import models
-from tail_scorecard.models import MODELS, reorder
+from tail_scorecard.us_costs import models
+from tail_scorecard.us_costs.models import MODELS, reorder
 
 QUANTILES = (0.5, 0.9, 0.95)
 REGRESSIONS = ("own_history", "signals", "signals_supply")

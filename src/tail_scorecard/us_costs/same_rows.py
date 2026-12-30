@@ -11,9 +11,9 @@ The check reports numbers only. It applies no reading rule and gives no label.
 import numpy as np
 import pandas as pd
 
-from tail_scorecard import models
-from tail_scorecard.backtest import HORIZONS, QUANTILES, kept_targets, origin_inputs
 from tail_scorecard.scoring import against, pinball, touches_episode
+from tail_scorecard.us_costs import models
+from tail_scorecard.us_costs.backtest import HORIZONS, QUANTILES, kept_targets, origin_inputs
 
 MODEL = "signals_supply"
 BENCHMARKS = ("own_history", "signals", "unconditional")
