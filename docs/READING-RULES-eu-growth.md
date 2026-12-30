@@ -26,7 +26,7 @@ The h quarters are counted from the base quarter, not from the origin. The base 
 origin is the last quarter of its GDP known at the origin; it can differ between countries at one origin. The
 outcome quarter is h quarters after the base quarter. The forecast, and the outcome it is scored against, is
 400/h times the log change of real GDP from the base quarter to the outcome quarter. The outcome is measured
-in the latest vintage of GDP.
+in the latest vintage of GDP in the data fetched for the backtest.
 
 A series is known at an origin in one of two ways. At an origin on or after the date of the earliest vintage
 in the archive of the series, it is read as it stood on the origin: the values current on that day, without
@@ -39,6 +39,10 @@ wherever their archives reach. Each forecast records which way its GDP and its t
 
 The three models named above are pooled quantile regressions with country fixed effects, fitted on the same
 rows: at each origin, the training rows on which every predictor of every model is present.
+
+Each model is estimated at the quantiles 0.10, 0.25 and 0.50. Where a country's three forecasts at an origin
+cross, they are sorted, so that the forecast scored at 0.10 is the lowest of the three. A model that lacks
+one of the three for a country at an origin has no forecast for it there.
 
 - `stress`: the country's own growth over the last 4 quarters and over the last quarter, and its financial
   stress index, averaged over the quarter. The index is the country-level index of financial stress of the
@@ -66,7 +70,7 @@ sectors for `total_credit`.
 - **Countries forecast at an origin.** A country is forecast at an origin only when it has 60 training rows
   there and every predictor of every model is known for its base quarter. This holds for every model alike,
   whichever predictors the model uses. The stress index and the two credit changes are carried forward at
-  most 2 quarters; growth is not carried. A country with fewer than 60 training rows at an origin is not in
+  most 2 quarters, in the training rows as for the base quarter; growth is not carried. A country with fewer than 60 training rows at an origin is not in
   the rows the models are fitted on either; a country with 60 that lacks a predictor for its base quarter
   stays in them.
 
