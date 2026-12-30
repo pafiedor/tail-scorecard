@@ -235,6 +235,38 @@ def test_a_registry_row_that_breaks_a_rule_of_the_application_is_refused(monkeyp
     assert named in str(refused.value) and "\n" not in str(refused.value)
 
 
+@pytest.mark.parametrize("key", ["forecasts", "forecasts_all"])
+def test_a_registry_key_may_not_name_a_file_of_the_backtest(monkeypatch, key):
+    reg = panel_registry(2)
+    reg.loc[0, "key"] = key
+    use_registry(monkeypatch, reg)
+
+    with pytest.raises(UsageError) as refused:
+        commands.read_registry()
+
+    assert repr(key) in str(refused.value) and "\n" not in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("columns", "named"),
+    [(["key"], "a second row with this key"), (["country", "role"], "a second gdp series for AT")],
+)
+def test_a_registry_with_two_rows_for_one_thing_is_refused(repo, monkeypatch, capsys, columns, named):
+    reg = panel_registry(2)
+    again = reg.iloc[[0]].copy()
+    if "key" not in columns:
+        again["key"] = "another_key"
+    else:
+        again["country"] = "FR"  # the same key, for another country
+    use_registry(monkeypatch, pd.concat([reg, again], ignore_index=True))
+    commit_rules(repo)
+    monkeypatch.setattr(commands, "fetch_all", lambda *args: pytest.fail("fetch ran"))
+
+    assert main([*APP, "fetch"]) == 2
+
+    assert named in one_error_line(capsys)
+
+
 def test_ireland_and_luxembourg_are_allowed_outside_the_main_panel(registry):
     reg = commands.read_registry()
     assert set(reg.loc[reg["country"].isin(["IE", "LU"]), "panel"]) == {"extra"}
@@ -632,6 +664,22 @@ def test_no_command_takes_a_directory_of_the_first_application(
     assert "us-costs" in one_error_line(capsys)
     assert unchanged(first_application_cache)
     assert files_under(repo / "data") | files_under(repo / "results") == before
+
+
+@pytest.mark.parametrize(("option", "name"), [("--data", "data"), ("--results", "results")])
+def test_another_spelling_of_a_directory_of_the_first_application_is_refused(
+    first_application_cache, repo, monkeypatch, registry, capsys, option, name
+):
+    spelling = name.upper()
+    if not (repo / spelling).exists():  # a case-sensitive filesystem: another name for the directory is a link
+        (repo / spelling).symlink_to(name, target_is_directory=True)
+    monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
+    monkeypatch.setattr(commands, "fetch_all", lambda *args: pytest.fail("fetch ran"))
+
+    assert main([*APP, "fetch", option, spelling]) == 2
+
+    assert "us-costs" in one_error_line(capsys)
+    assert unchanged(first_application_cache)
 
 
 def test_fetch_exits_2_when_a_series_fails_and_names_the_first_problem(tmp_path, monkeypatch, registry, capsys):

@@ -115,10 +115,21 @@ CARD_COLUMNS = [*SCORECARD_COLUMNS[:-1], *SHARE_COLUMNS, "label"]
 ALL_STEPS = ("check-series", "fetch", "backtest", "score", "report")
 
 
+def _same_directory(given: Path, other: Path) -> bool:
+    """Whether the two paths name one directory, however each is spelled.
+
+    Two that exist are compared as the filesystem sees them, so a spelling in another case on a filesystem that
+    ignores case is the same directory. If either does not exist, the resolved paths are compared.
+    """
+    if given.exists() and other.exists():
+        return given.samefile(other)
+    return given.resolve() == other.resolve()
+
+
 def _own_directories(args) -> None:
     """Refuse the cache or the results of the first application as a directory of this one."""
     for given, (what, first) in zip((args.data, args.results), FIRST_APPLICATION_DIRECTORIES.items(), strict=True):
-        if Path(given).resolve() == first.resolve():
+        if _same_directory(Path(given), first):
             raise UsageError(
                 f"{given} holds the {what} of {FIRST_APPLICATION}; eu-growth keeps its own "
                 f"(by default {DATA} and {RESULTS})"
@@ -130,16 +141,23 @@ def read_registry() -> pd.DataFrame:
 
     A country is one of `COUNTRIES`, by its code; a role one of the four; a panel `main` or `extra`; and Ireland
     and Luxembourg, which the reading rules leave out, are never `main`. A key is a plain name, since it names
-    the series' file in the cache.
+    the series' file in the cache, and not the name of a file the backtest writes there. No two rows have one
+    key, or one country and role.
     """
     registry = load_registry(REGISTRY_FILE)
     missing = [column for column in REGISTRY_COLUMNS if column not in registry.columns]
     if missing:
         raise UsageError(f"{REGISTRY_FILE} lacks the column {', '.join(missing)}")
+    taken = {Path(name).stem for name in FORECASTS_FILES.values()}
+    keys, roles = set(), set()
     for row in registry.to_dict("records"):
         where = f"{REGISTRY_FILE}, row {row['key']!r}"
         if not KEY_PATTERN.fullmatch(row["key"]):
             raise UsageError(f"{where}: a key is lower-case letters, digits and underscores")
+        if row["key"] in taken:
+            raise UsageError(f"{where}: the backtest writes a file of this name in {DATA}")
+        if row["key"] in keys:
+            raise UsageError(f"{where}: a second row with this key")
         if row["country"] not in COUNTRIES:
             raise UsageError(f"{where}: country {row['country']!r} is not one of the application's country codes")
         if row["role"] not in ROLES:
@@ -148,6 +166,10 @@ def read_registry() -> pd.DataFrame:
             raise UsageError(f"{where}: panel {row['panel']!r} is not one of {', '.join(REGISTRY_PANELS)}")
         if row["country"] in EXCLUDED and row["panel"] == "main":
             raise UsageError(f"{where}: {row['country']} is left out of the main panel by {READING_RULES}")
+        if (row["country"], row["role"]) in roles:
+            raise UsageError(f"{where}: a second {row['role']} series for {row['country']}")
+        keys.add(row["key"])
+        roles.add((row["country"], row["role"]))
     return registry
 
 
