@@ -69,10 +69,10 @@ sectors for `total_credit`.
   horizon, up to the last one the data cover. The two horizons do not start at the same origin.
 - **Countries forecast at an origin.** A country is forecast at an origin only when it has 60 training rows
   there and every predictor of every model is known for its base quarter. This holds for every model alike,
-  whichever predictors the model uses. The stress index and the two credit changes are carried forward at
-  most 2 quarters, in the training rows as for the base quarter; growth is not carried. A country with fewer than 60 training rows at an origin is not in
-  the rows the models are fitted on either; a country with 60 that lacks a predictor for its base quarter
-  stays in them.
+  whichever predictors the model uses. The stress index and the two credit changes are carried forward at most
+  2 quarters, in the training rows as for the base quarter; growth is not carried. A country with fewer than
+  60 training rows at an origin is not in the rows the models are fitted on either; a country with 60 that
+  lacks a predictor for its base quarter stays in them.
 
 ## Scoring
 
