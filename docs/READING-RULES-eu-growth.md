@@ -78,6 +78,11 @@ Two numbers come out:
 
 It does not pass when the statistic, the p-value, the rejection rate or the critical value is missing.
 
+With fewer than 30 origins in the full sample the test has no p-value, so there is no rejection rate to
+measure. Nothing is simulated for that comparison: its rejection rate and its critical value are missing, the
+test does not pass, and `test_size.csv` gives its rule as `no test`. The same holds for a comparison with no
+country in the average. Otherwise the rule is given as `p < 0.10` or as `statistic < critical_value`.
+
 The rejection rates and critical values are not written in this file: they depend on the number of origins and
 of countries in the backtest, which are not known before it is run. They are fixed by the procedure above, and
 the command `score` writes them to `test_size.csv`, one row per labelled comparison, with the dimensions used

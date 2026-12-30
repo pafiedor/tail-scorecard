@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from tail_scorecard import scoring as core
 from tail_scorecard.eu_growth import scoring
 from tail_scorecard.eu_growth.verdict import LABELS, verdict
 
@@ -69,5 +70,8 @@ def test_the_rules_file_names_what_the_code_uses():
     assert f"`SIZE_LIMIT` = {scoring.SIZE_LIMIT}." in rules
     assert "at the 0.10 quantile only" in rules and scoring.LABEL_QUANTILE == 0.10
     assert "before any backtest of this\napplication on real data" in rules
+    assert f"With fewer than {core.MIN_DM_PAIRS} origins in the full sample the test has no p-value" in rules
+    for rule in (scoring.RULE_NONE, scoring.RULE_P, scoring.RULE_CRITICAL):
+        assert f"`{rule}`" in rules
     last_line = rules.rstrip("\n").rsplit("\n", 1)[-1]
     assert last_line == "`tail_scorecard.eu_growth.verdict.verdict` and `scoring.passes` implement them."

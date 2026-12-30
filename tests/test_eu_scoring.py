@@ -213,6 +213,18 @@ def test_size_simulation_without_enough_origins_is_missing():
     assert all(np.isnan(value) for value in simulate_size(0, 4, 10, reps=10))
 
 
+@pytest.mark.parametrize("n_origins", [2, 25, 29])
+def test_size_simulation_under_the_origins_the_p_value_needs_is_missing_not_a_rate_of_zero(n_origins):
+    # scoring.dm_test gives no p-value under 30 pairs: a rejection rate would count every missing one as kept.
+    assert n_origins < core.MIN_DM_PAIRS
+    assert all(np.isnan(value) for value in simulate_size(n_origins, 12, 12, reps=20))
+
+
+def test_size_simulation_at_the_fewest_origins_with_a_p_value_is_measured():
+    rate, critical = simulate_size(core.MIN_DM_PAIRS, 12, 12, reps=50)
+    assert 0 < rate < 1 and critical < 0
+
+
 def test_the_simulated_critical_value_is_used_when_the_test_over_rejects():
     assert passes(statistic=-1.5, p=0.07, rate=0.20, critical=-1.9) is False
     assert passes(statistic=-1.5, p=0.07, rate=0.10, critical=-1.9) is True
@@ -456,3 +468,22 @@ def test_by_country_skill_is_one_less_the_ratio_of_the_country_mean_losses(forec
         & (table["benchmark"] == "stress")
     ].iloc[0]
     assert row["skill"] == pytest.approx(1 - loss["bank_credit"] / loss["stress"])
+
+
+# too few origins for a p-value
+
+
+def test_a_labelled_comparison_with_too_few_origins_for_a_p_value_has_no_test_and_does_not_beat():
+    card, size = scorecard(forecasts_where_model_wins_in_every_country(countries=12, origins=29))
+    row = size.set_index(["model", "benchmark"]).loc[("total_credit", "bank_credit")]
+    assert row["n_origins"] == 29 and row["n_countries"] == 12
+    assert np.isnan(row["rejection_rate"]) and np.isnan(row["critical_value"])
+    assert row["rule"] == "no test"
+    full = card[
+        (card["model"] == "total_credit")
+        & (card["benchmark"] == "bank_credit")
+        & (card["sample"] == "full")
+        & np.isclose(card["quantile"], LABEL_QUANTILE)
+    ]
+    assert full["skill"].item() > 0 and np.isnan(full["p"].item())
+    assert _labels(card)[(4, "total_credit", "bank_credit")] == "does not beat"

@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from tail_scorecard.eu_growth.verdict import verdict
-from tail_scorecard.scoring import dm_test, pinball, t_statistic, touches
+from tail_scorecard.scoring import MIN_DM_PAIRS, dm_test, pinball, t_statistic, touches
 
 LABELLED = (("bank_credit", "stress"), ("total_credit", "stress"), ("total_credit", "bank_credit"))
 LABEL_QUANTILE = 0.10
@@ -147,9 +147,10 @@ def simulate_size(
     for every country: an autoregression across origins with coefficient 0.9 and a stationary standard deviation
     of 0.3 times the outcome's. The two errors are independent, so neither forecaster is better.
 
-    The result is the same for the same arguments. NaN, NaN under two origins or without a country.
+    The result is the same for the same arguments. NaN, NaN under 30 origins (`scoring.MIN_DM_PAIRS`), where the
+    test has no p-value and so no rejection rate, or without a country: nothing is simulated.
     """
-    if n_origins < 2 or n_countries < 1 or reps < 1:
+    if n_origins < MIN_DM_PAIRS or n_countries < 1 or reps < 1:
         return np.nan, np.nan
     rng = np.random.default_rng(seed)
     quarters = n_origins + horizon - 1
@@ -226,7 +227,7 @@ def scorecard(forecasts_with_outcomes: pd.DataFrame) -> tuple[pd.DataFrame, pd.D
     The test-size table has one row per labelled comparison: the dimensions given to `simulate_size` (the origins
     of the full sample, the horizon, and the median number of countries, rounded down), `SIZE_REPS` and
     `SIZE_SEED`, what it returned, and the rule `passes` applied: `p < 0.10`, `statistic < critical_value`, or
-    `no test` when the comparison has too few origins to simulate.
+    `no test` when the comparison has fewer than 30 origins or no country, so that nothing is simulated.
     """
     data = forecasts_with_outcomes
     models = list(pd.unique(data["model"]))
