@@ -257,6 +257,23 @@ def test_a_country_whose_input_stopped_has_no_forecast_once_it_cannot_be_carried
     pd.testing.assert_frame_equal(of(later, model=own), before)
 
 
+def test_a_series_that_stopped_long_ago_leaves_every_model_the_same_countries(cache, registry):
+    """With 60 past rows but no bank credit at its base quarter, a country is in no model's forecasts."""
+    stopped = "c01"
+    cut = stopping(cache, f"bank_{stopped}", FIRST_BASE - pd.DateOffset(months=12))
+    last = quarter_end(FIRST_ORIGIN, 3)
+    forecasts, notes = run_backtest(cut, registry, last_origin=last)
+    assert notes.empty
+    assert set(forecasts["origin"]) == {quarter_end(FIRST_ORIGIN, later) for later in range(4)}
+    assert forecasts["forecast"].notna().all()
+    assert stopped not in set(forecasts["country"])
+    others = [country for country in MAIN if country != stopped]
+    forecast_for = forecasts.groupby(["origin", "horizon", "model"])["country"].agg(lambda names: sorted(set(names)))
+    assert len(forecast_for) == 4 * len(ALL_MODELS) and (forecast_for.map(lambda names: names == others)).all()
+    # its 60 rows from before the series stopped are still in the panel the models are fitted on
+    assert of(forecasts, model=PANEL_MODELS, origin=FIRST_ORIGIN)["n_rows"].unique().tolist() == [10 * 60]
+
+
 def test_no_forecasts_at_an_origin_where_no_country_has_every_input(cache, registry):
     cut = cache
     for country in COUNTRIES:
