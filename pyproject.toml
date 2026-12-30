@@ -44,3 +44,4 @@ known-first-party = ["tail_scorecard"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: takes minutes; deselect with -m 'not slow'"]
