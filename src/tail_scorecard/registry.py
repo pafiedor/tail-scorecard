@@ -1,22 +1,25 @@
 """The series registry and the check of a series' metadata against it."""
 
+import re
 from importlib.resources import files
 
 import pandas as pd
 
 COLUMNS = ["key", "family", "role", "description", "source", "code", "title_must_contain", "pub_lag_months"]
 EXPECTED_FREQUENCY = "Monthly"  # for a row that does not name its own
+LEADING_NOT = re.compile(r"\s*not\b", re.IGNORECASE)  # the word, not a word that begins with its letters
 
 
 def load_registry(name: str = "registry.csv") -> pd.DataFrame:
     """Read the packaged registry `name`. Empty cells are empty strings, not NaN.
 
-    The fixed columns come first; any further column the file has follows, as text.
+    The fixed columns the file has come first; any further column it has follows, as text.
     """
     with files("tail_scorecard").joinpath(f"data/{name}").open(encoding="utf-8") as f:
         reg = pd.read_csv(f, dtype=str, keep_default_na=False)
     reg["pub_lag_months"] = reg["pub_lag_months"].astype(int)
-    return reg[[*COLUMNS, *(column for column in reg.columns if column not in COLUMNS)]]
+    fixed = [column for column in COLUMNS if column in reg.columns]
+    return reg[[*fixed, *(column for column in reg.columns if column not in COLUMNS)]]
 
 
 def _cell(row, column: str) -> str:
@@ -43,12 +46,12 @@ def _adjustment(row, metadata: dict) -> list[str]:
     """The problem with the seasonal adjustment: a part the row asks for is lacking, or the adjustment is negated.
 
     "Not Seasonally Adjusted" contains "Seasonally Adjusted". So an adjustment that begins with the word "Not" is
-    a problem unless a part the row asks for begins with "Not" too; whatever the case of the letters.
+    a problem unless a part the row asks for begins with the word "Not" too; whatever the case of the letters. The
+    same test is made of both: "Notional" does not begin with the word.
     """
     wanted = _wanted(row, "seasonal_adjustment_must_contain")
     text = str(metadata.get("seasonal_adjustment", ""))
-    negated = text.strip().lower().startswith("not ")
-    if wanted and negated and not any(part.lower().startswith("not") for part in wanted):
+    if wanted and LEADING_NOT.match(text) and not any(LEADING_NOT.match(part) for part in wanted):
         asked = "; ".join(repr(part) for part in wanted)
         return [
             f"{row['key']} ({row['code']}): seasonal adjustment {text!r} begins with 'Not', "

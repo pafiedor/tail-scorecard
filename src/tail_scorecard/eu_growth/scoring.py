@@ -62,6 +62,8 @@ TEST_SIZE_COLUMNS = [
     "rule",
 ]
 BY_COUNTRY_COLUMNS = ["country", "horizon", "quantile", "model", "benchmark", "n_origins", "skill"]
+COMPARISON_COLUMNS = ["horizon", "quantile", "model", "benchmark", "sample"]  # what names a row of the scorecard
+SHARE_COLUMNS = ["share_gdp_vintage", "share_credit_vintage", "share_vintage"]
 
 
 def origin_losses(forecasts: pd.DataFrame, model: str, benchmark: str, quantile: float) -> pd.DataFrame:
@@ -309,3 +311,41 @@ def by_country(forecasts_with_outcomes: pd.DataFrame) -> pd.DataFrame:
                     }
                 )
     return pd.DataFrame(rows, columns=BY_COUNTRY_COLUMNS)
+
+
+def vintage_shares(forecasts_with_outcomes: pd.DataFrame) -> pd.DataFrame:
+    """How much of each comparison is real time: the shares of its scored forecasts read from vintages.
+
+    One row per row of the scorecard, in its order. The scored forecasts of a comparison in a sample are the
+    pairs of country and origin that are in its losses: both have a forecast, the outcome is known, and the
+    window is in the sample. `share_gdp_vintage` is the share of them whose GDP was read as it stood at the
+    origin (`gdp_mode` is `vintage`), `share_credit_vintage` the share whose two credit ratios both were, and
+    `share_vintage` the share for which GDP and both credit ratios were. The rest used the latest values with a
+    publication lag. The stress index is read that way in every forecast and is not counted here. NaN where a
+    comparison has no scored forecast.
+    """
+    data = forecasts_with_outcomes
+    pairs = _pairs(list(pd.unique(data["model"])))
+    keys = ["origin", "country"]
+    rows = []
+    for horizon, quantile, group in _groups(data):
+        scored = group.dropna(subset=["forecast", "outcome"])
+        for model, benchmark in pairs:
+            both = scored[scored["model"] == model].merge(
+                scored.loc[scored["model"] == benchmark, keys], on=keys, validate="one_to_one"
+            )
+            for sample in SAMPLES:
+                kept = both[_in_sample(both, sample)]
+                gdp, credit = kept["gdp_mode"] == "vintage", kept["credit_mode"] == "vintage"
+                shares = [float(part.mean()) if len(kept) else np.nan for part in (gdp, credit, gdp & credit)]
+                rows.append(
+                    {
+                        "horizon": horizon,
+                        "quantile": quantile,
+                        "model": model,
+                        "benchmark": benchmark,
+                        "sample": sample,
+                        **dict(zip(SHARE_COLUMNS, shares, strict=True)),
+                    }
+                )
+    return pd.DataFrame(rows, columns=[*COMPARISON_COLUMNS, *SHARE_COLUMNS])

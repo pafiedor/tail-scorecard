@@ -1,13 +1,23 @@
-"""What every application's commands share: the error of a command that cannot run, and the reading-rules guard.
+"""What every application's commands share: the error of a command that cannot run, and what one must have.
 
-It is its own module so that an application's commands and the command line can both import it.
+That is the reading-rules guard and the check that a FRED key is set. It is its own module so that an
+application's commands and the command line can both import it.
 """
 
+import os
 import subprocess
+
+from tail_scorecard.sources import KEY_VARIABLE, SourceError
 
 
 class UsageError(Exception):
     """The command cannot run as asked. The message is one line."""
+
+
+def require_key() -> None:
+    """Refuse unless a FRED key is set in the environment. The key is not read further here."""
+    if not os.environ.get(KEY_VARIABLE, "").strip():
+        raise SourceError(f"{KEY_VARIABLE} is not set; set it to a FRED API key in the environment")
 
 
 def _git(*args: str, cwd: str | None = None) -> subprocess.CompletedProcess:

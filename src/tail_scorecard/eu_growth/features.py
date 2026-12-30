@@ -40,23 +40,25 @@ def _carried(feature: pd.Series, quarters: pd.DatetimeIndex) -> pd.Series:
     return feature.reindex(every).ffill(limit=MAX_CARRY_QUARTERS).reindex(quarters)
 
 
+def credit_change(ratio: pd.Series) -> pd.Series:
+    """The change of a credit ratio over `CREDIT_CHANGE_QUARTERS`, in points, by quarter; nothing is carried."""
+    level = _complete(ratio, "QS")
+    return level - level.shift(CREDIT_CHANGE_QUARTERS)
+
+
 def features(gdp: pd.Series, stress_monthly: pd.Series, bank_ratio: pd.Series, total_ratio: pd.Series) -> pd.DataFrame:
     """One row per quarter of the range of `gdp`, with `FEATURE_COLUMNS`; NaN where a feature is not known."""
     quarters = _complete(gdp, "QS").index
     if quarters.empty:
         return pd.DataFrame(index=quarters, columns=FEATURE_COLUMNS, dtype=float)
 
-    def change(ratio: pd.Series) -> pd.Series:
-        level = _complete(ratio, "QS")
-        return _carried(level - level.shift(CREDIT_CHANGE_QUARTERS), quarters)
-
     return pd.DataFrame(
         {
             "growth4": growth(gdp, 4),
             "growth1": growth(gdp, 1),
             "stress": _carried(quarterly_mean(stress_monthly), quarters),
-            "bank8": change(bank_ratio),
-            "total8": change(total_ratio),
+            "bank8": _carried(credit_change(bank_ratio), quarters),
+            "total8": _carried(credit_change(total_ratio), quarters),
         },
         index=quarters,
     )[FEATURE_COLUMNS]

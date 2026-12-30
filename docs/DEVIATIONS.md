@@ -250,3 +250,24 @@ that applied to `test_size.csv`, one row per labelled comparison.
 
 Nothing in the procedure can be chosen after the scores are read: the only inputs that come from the backtest
 are counts of origins and of countries.
+
+## 2026-12-30: the first origin of the second application is set for each horizon
+
+The design of the second application speaks of one first origin: the first quarter end at which at least 10
+countries each have 60 training rows. `docs/READING-RULES-eu-growth.md` and the code
+(`tail_scorecard.eu_growth.backtest.run_backtest`) apply that condition to each horizon on its own. A training
+row needs the growth of GDP over the h quarters that follow it, so the 12-quarter horizon reaches 60 rows 8
+quarters after the 4-quarter one, and the two horizons do not start at the same origin.
+
+Two more things follow from the rules file and are not in the design:
+
+- The minimum of 10 countries sets the first origin only. From then on every later quarter end is an origin of
+  that horizon, with however many countries have 60 training rows there, even fewer than 10.
+- An origin is counted in a comparison only when the outcome is known for at least one country for which both
+  the model and the benchmark have a forecast. Forecasts are made at the last origins of the data, whose
+  outcomes are not known yet; those origins are in no skill, test, number of windows or simulation.
+
+Both were fixed in the rules file before any backtest of the application on real data.
+
+The command `score` relies on the per-horizon start: it writes nothing and fails when a horizon never started,
+since the scorecard would then carry fewer than the six labels the rules promise.

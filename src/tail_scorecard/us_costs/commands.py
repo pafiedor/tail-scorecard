@@ -1,16 +1,17 @@
-"""The commands of us-costs: check-series, fetch, backtest, score, same-rows, report, and all of them in that order."""
+"""The commands of us-costs: check-series, fetch, backtest, score, same-rows and report.
 
-import os
+`all` runs them in that order; the command line runs it, from `ALL_STEPS`.
+"""
+
 from pathlib import Path
 
 import pandas as pd
 
-from tail_scorecard.guard import UsageError, require_reading_rules
+from tail_scorecard.guard import UsageError, require_key, require_reading_rules
 from tail_scorecard.registry import check_series, load_registry
 from tail_scorecard.scoring import scorecard
 from tail_scorecard.sources import (
     GSCPI_URL,
-    KEY_VARIABLE,
     KeyRejected,
     SourceError,
     fetch_all,
@@ -36,11 +37,6 @@ SOURCE_FIELDS = ["source_url", "fetch_date", "observation_end"]  # filled for th
 CHECKED_COLUMNS = ["key", "code", *METADATA_FIELDS, "result", *SOURCE_FIELDS]
 NO_METADATA = "no metadata to check"
 ALL_STEPS = ("check-series", "fetch", "backtest", "score", "same-rows", "report")
-
-
-def _require_key() -> None:
-    if not os.environ.get(KEY_VARIABLE, "").strip():
-        raise SourceError(f"{KEY_VARIABLE} is not set; set it to a FRED API key in the environment")
 
 
 def _index_row(row: dict, data_dir: Path) -> tuple[dict, bool]:
@@ -75,7 +71,7 @@ def _check_series(args) -> int:
     rejected key is not one: it ends the command at once, before the results file is written, and reaches
     `main` as an error.
     """
-    _require_key()
+    require_key()
     rows, sound = [], True
     for row in load_registry().to_dict("records"):
         if row["source"] == INDEX_SOURCE:
@@ -103,7 +99,7 @@ def _check_series(args) -> int:
 
 
 def _fetch(args) -> int:
-    _require_key()
+    require_key()
     status = fetch_all(load_registry(), args.data)
     for key, result in status.items():
         print(f"{key}: {result}")
@@ -189,13 +185,8 @@ def _same_rows(args) -> int:
     return 0
 
 
-def _all(args) -> int:
-    require_reading_rules(READING_RULES)
-    for name in ALL_STEPS:
-        code = COMMANDS[name](args)
-        if code != 0:
-            return code
-    return 0
+def _backtest_options(parser) -> None:
+    parser.add_argument("--targets", nargs="+", metavar="KEY", help="registry keys (default: every target)")
 
 
 COMMANDS = {
@@ -205,8 +196,8 @@ COMMANDS = {
     "score": _score,
     "same-rows": _same_rows,
     "report": _report,
-    "all": _all,
 }
+OPTIONS = {"backtest": _backtest_options}
 HELP = {
     "check-series": "compare each FRED series' metadata with the registry, and list the supply-chain index",
     "fetch": "fetch every vintage of every series into the data directory",
@@ -214,5 +205,4 @@ HELP = {
     "score": "score the forecasts into the scorecard",
     "same-rows": "score the supply-chain model against benchmarks fitted on the rows it is fitted on",
     "report": "write the charts and the README's result",
-    "all": "check-series, fetch, backtest, score, same-rows and report, stopping at the first that fails",
 }

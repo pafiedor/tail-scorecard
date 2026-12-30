@@ -3,7 +3,9 @@
 When a model forecasts the upper tail of a monthly cost index 12 months ahead, using only what was known at
 the time, does it do better than a quantile regression on the index's own recent changes? This repository
 asks that of three models and six US cost indices that drive insurance claims costs, and words the answer by
-rules fixed before the backtest was run.
+rules fixed before the backtest was run. A second application, on credit measures and the lower tail of GDP
+growth in European countries, is set out
+[further down](#second-application-growth-at-risk-and-the-credit-perimeter).
 
 Outside signals do not beat a target's own history for these six indices. The one exception that survives a
 like-for-like check is the supply-chain index for vehicle repair costs, on 16 windows and pseudo-real-time
@@ -305,6 +307,19 @@ beat". Scoring each window once (the first origin of each; keeping the last give
 rules that would read "beats only in 2021-22". The published label is unchanged, "does not beat": the
 scorecard was built with the repeated windows and is left as built. The p-value sits on the threshold either
 way.
+
+## Second application: growth at risk and the credit perimeter
+
+The second application (`--app eu-growth`) asks two things of European countries, out of sample and with what
+was known at the time: when a credit measure is used to warn of the 10th percentile of GDP growth 4 and 12
+quarters ahead, does it add to financial stress and growth's own history, and does credit from all lenders do
+better than bank credit? Six comparisons are labelled, by the rules in
+[docs/READING-RULES-eu-growth.md](docs/READING-RULES-eu-growth.md), which were fixed and published before any
+backtest of this application on real data. The block below is written by `tail-scorecard --app eu-growth report`
+from the scorecard, not by hand, and is empty until that backtest has been run.
+
+<!-- eu-growth:start -->
+<!-- eu-growth:end -->
 
 ## How to run it
 

@@ -154,13 +154,16 @@ def result_markdown(scorecard: pd.DataFrame, notes: pd.DataFrame, same_rows_chec
     return "\n\n".join(paragraphs)
 
 
-def update_readme(readme: Path, block: str) -> None:
-    """Replace the text between the result markers of `readme` with `block`; everything else stays as it is."""
+def update_readme(readme: Path, block: str, start_marker: str = START_MARKER, end_marker: str = END_MARKER) -> None:
+    """Replace the text between two markers of `readme` with `block`; everything else stays as it is.
+
+    The markers are those of this application's result unless others are given.
+    """
     text = Path(readme).read_text(encoding="utf-8")
-    start, end = text.find(START_MARKER), text.find(END_MARKER)
+    start, end = text.find(start_marker), text.find(end_marker)
     if start < 0 or end < start:
-        raise ValueError(f"{readme} lacks the markers {START_MARKER} and {END_MARKER}")
-    before, after = text[: start + len(START_MARKER)], text[end:]
+        raise ValueError(f"{readme} lacks the markers {start_marker} and {end_marker}")
+    before, after = text[: start + len(start_marker)], text[end:]
     Path(readme).write_text(f"{before}\n{block}\n{after}", encoding="utf-8")
 
 

@@ -13,6 +13,8 @@ keyed as `make_registry` names them. All releases are on the 15th.
 Growth has a downside that widens with the stress index and with the 8-quarter change in total credit.
 """
 
+from statistics import NormalDist
+
 import numpy as np
 import pandas as pd
 
@@ -143,3 +145,50 @@ def make_cache(countries: int = 12, quarters: int = 180, seed: int = 0) -> dict[
             cache[f"{role}_{country}"] = _frame(obs, ratio, _released(obs, CREDIT_LAG), OPEN_END)
         cache[f"stress_{country}"] = _frame(months, 0.2 + 0.05 * stress, after_sample, OPEN_END)
     return cache
+
+
+HORIZONS = (4, 12)
+QUANTILES = (0.10, 0.25, 0.50)
+# The standard deviation of each model's forecast error: the smaller, the lower its loss.
+FORECAST_NOISE = {
+    "unconditional": 1.2,
+    "own_history": 1.0,
+    "stress": 0.8,
+    "bank_credit": 0.5,
+    "total_credit": 0.1,
+    "garch": 0.9,
+}
+
+
+def make_forecasts(countries=12, origins=100, horizons=HORIZONS, noise=None, seed=0) -> pd.DataFrame:
+    """Forecasts with outcomes in the backtest's format, from 2000Q1: every number made up.
+
+    The origin of a row is a quarter end, its base quarter the quarter before, so the window of a forecast
+    `horizon` quarters ahead is the origin's quarter and the `horizon - 1` after it. Outcomes are standard normal;
+    a model's forecast is the true quantile plus its own error.
+    """
+    noise = FORECAST_NOISE if noise is None else noise
+    rng = np.random.default_rng(seed)
+    quarters = pd.period_range("2000Q1", periods=origins, freq="Q")
+    rows = []
+    for horizon in horizons:
+        for quarter in quarters:
+            for country in [f"c{i:02d}" for i in range(1, countries + 1)]:
+                outcome = rng.standard_normal()
+                for model, sd in noise.items():
+                    error = sd * rng.standard_normal()
+                    for quantile in QUANTILES:
+                        rows.append(
+                            {
+                                "country": country,
+                                "horizon": horizon,
+                                "quantile": quantile,
+                                "model": model,
+                                "origin": quarter.end_time.normalize(),
+                                "base_quarter": (quarter - 1).to_timestamp(),
+                                "outcome_quarter": (quarter - 1 + horizon).to_timestamp(),
+                                "forecast": NormalDist().inv_cdf(quantile) + error,
+                                "outcome": outcome,
+                            }
+                        )
+    return pd.DataFrame(rows)

@@ -645,3 +645,72 @@ def test_a_shortened_app_flag_is_refused_and_nothing_runs(two_applications, caps
 def test_options_after_the_command_can_still_be_shortened():
     args = cli._parser().parse_args(["score", "--dat", "elsewhere", "--res", "there"])
     assert args.data == Path("elsewhere") and args.results == Path("there")
+
+
+def test_an_application_names_the_options_of_its_commands():
+    def add(parser):
+        parser.add_argument("--depth", type=int, default=1)
+
+    application = apps.Application(
+        name="other",
+        rules="docs/OTHER.md",
+        data=Path("data/other"),
+        results=Path("results/other"),
+        commands={"score": lambda args: 0, "backtest": lambda args: 0},
+        help={"score": "score it", "backtest": "run it"},
+        all_steps=("backtest", "score"),
+        options={"score": add},
+    )
+    parser = cli._parser(application)
+
+    assert parser.parse_args(["score", "--depth", "3"]).depth == 3
+    for refused in (["backtest", "--depth", "3"], ["backtest", "--targets", "x"], ["all", "--depth", "3"]):
+        with pytest.raises(SystemExit):
+            parser.parse_args(refused)
+
+
+def test_targets_is_an_option_of_the_us_costs_backtest_alone(capsys):
+    parser = cli._parser()
+    assert parser.parse_args(["backtest", "--targets", "a", "b"]).targets == ["a", "b"]
+    assert parser.parse_args(["backtest"]).targets is None
+    assert apps.APPLICATIONS["us-costs"].options is commands.OPTIONS and set(commands.OPTIONS) == {"backtest"}
+    for command in ("score", "all"):
+        with pytest.raises(SystemExit):
+            parser.parse_args([command, "--targets", "a"])
+    capsys.readouterr()
+
+
+def test_all_is_run_by_the_core_from_the_rules_and_the_steps_of_the_application(repo, capsys):
+    ran = []
+    second = apps.Application(
+        name="second",
+        rules="docs/SECOND-RULES.md",
+        data=repo / "second-data",
+        results=repo / "second-results",
+        commands={
+            name: (lambda args, name=name, code=code: ran.append(name) or code)
+            for name, code in (("a", 0), ("b", 3), ("c", 0))
+        },
+        help={"a": "a", "b": "b", "c": "c"},
+        all_steps=("c", "a", "b", "a"),
+    )
+    apps.APPLICATIONS["second"] = second
+    try:
+        assert main(["--app", "second", "all"]) == 2
+        assert "docs/SECOND-RULES.md" in one_error_line(capsys) and ran == []
+
+        (repo / "docs" / "SECOND-RULES.md").write_text("# Second\n", encoding="utf-8")
+        git(repo, "add", "docs/SECOND-RULES.md")
+        git(repo, "commit", "-q", "-m", "second rules")
+        assert main(["--app", "second", "all"]) == 3
+        assert ran == ["c", "a", "b"]  # in the order of the steps, stopping at the first that fails
+    finally:
+        del apps.APPLICATIONS["second"]
+
+
+def test_the_help_of_all_names_the_steps(capsys):
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    assert "check-series, fetch, backtest, score, same-rows and report, stopping at the first that fails" in " ".join(
+        capsys.readouterr().out.split()
+    )

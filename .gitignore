@@ -7,3 +7,4 @@ __pycache__/
 .superpowers/
 /docs/superpowers/
 .venv/
+results/eu_growth/series_candidates.csv

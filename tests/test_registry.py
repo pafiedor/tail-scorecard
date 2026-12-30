@@ -172,6 +172,11 @@ def test_an_adjusted_series_is_not_found_in_one_that_is_not_adjusted():
         ("Seasonally Adjusted; Annual Rate", "Not Seasonally Adjusted Annual Rate", 1),
         ("Not Seasonally Adjusted", "Seasonally Adjusted", 1),  # still a contains check
         ("Seasonally Adjusted", "Notionally Seasonally Adjusted", 0),  # "Not " is a word, not four letters
+        ("Seasonally Adjusted", "Not\tSeasonally Adjusted", 1),  # a word, whatever follows it
+        ("Seasonally Adjusted", "Not-Seasonally Adjusted", 1),
+        ("Seasonally Adjusted", "Not", 1),
+        ("Notional; Seasonally Adjusted", "Not Seasonally Adjusted (notional)", 1),  # "Notional" does not ask for "Not"
+        ("NOT seasonally", "Not Seasonally Adjusted", 0),
         ("Seasonally Adjusted", "", 1),
     ],
 )
@@ -182,3 +187,24 @@ def test_the_adjustment_is_contained_and_a_negation_must_be_asked_for(wanted, ad
 def test_units_are_still_a_plain_contains_check():
     row = _quarterly_row(units_must_contain="Seasonally Adjusted")
     assert check_series(row, {**QUARTERLY, "units": "Not Seasonally Adjusted"}) == []
+
+
+def test_a_registry_without_some_fixed_columns_keeps_those_it_has_first(tmp_path, monkeypatch):
+    (tmp_path / "data").mkdir()
+    header = ["country", "key", "role", "panel", "source", "code", "title_must_contain", "pub_lag_months"]
+    (tmp_path / "data" / "panel.csv").write_text(f"{','.join(header)}\n", encoding="utf-8")
+    monkeypatch.setattr(registry, "files", lambda package: tmp_path)
+
+    reg = load_registry("panel.csv")
+
+    assert reg.empty
+    assert list(reg.columns) == [
+        "key",
+        "role",
+        "source",
+        "code",
+        "title_must_contain",
+        "pub_lag_months",
+        "country",
+        "panel",
+    ]

@@ -3,6 +3,7 @@ from statistics import NormalDist
 import numpy as np
 import pandas as pd
 import pytest
+from eu_synthetic import make_forecasts as synthetic_forecasts
 
 from tail_scorecard import scoring as core
 from tail_scorecard.eu_growth import scoring
@@ -27,50 +28,7 @@ from tail_scorecard.eu_growth.verdict import LABELS
 NAN = float("nan")
 QUANTILES = (0.10, 0.25, 0.50)
 HORIZONS = (4, 12)
-# The standard deviation of each model's forecast error: the smaller, the lower its loss.
-NOISE = {
-    "unconditional": 1.2,
-    "own_history": 1.0,
-    "stress": 0.8,
-    "bank_credit": 0.5,
-    "total_credit": 0.1,
-    "garch": 0.9,
-}
 N_PAIRS = 16  # each of six models against three benchmarks, less the three against themselves, plus one
-
-
-def synthetic_forecasts(countries=12, origins=100, horizons=HORIZONS, noise=None, seed=0) -> pd.DataFrame:
-    """Forecasts with outcomes in the backtest's format, from 2000Q1: every number made up.
-
-    The origin of a row is a quarter end, its base quarter the quarter before, so the window of a forecast
-    `horizon` quarters ahead is the origin's quarter and the `horizon - 1` after it. Outcomes are standard normal;
-    a model's forecast is the true quantile plus its own error.
-    """
-    noise = NOISE if noise is None else noise
-    rng = np.random.default_rng(seed)
-    quarters = pd.period_range("2000Q1", periods=origins, freq="Q")
-    rows = []
-    for horizon in horizons:
-        for quarter in quarters:
-            for country in [f"c{i:02d}" for i in range(1, countries + 1)]:
-                outcome = rng.standard_normal()
-                for model, sd in noise.items():
-                    error = sd * rng.standard_normal()
-                    for quantile in QUANTILES:
-                        rows.append(
-                            {
-                                "country": country,
-                                "horizon": horizon,
-                                "quantile": quantile,
-                                "model": model,
-                                "origin": quarter.end_time.normalize(),
-                                "base_quarter": (quarter - 1).to_timestamp(),
-                                "outcome_quarter": (quarter - 1 + horizon).to_timestamp(),
-                                "forecast": NormalDist().inv_cdf(quantile) + error,
-                                "outcome": outcome,
-                            }
-                        )
-    return pd.DataFrame(rows)
 
 
 def forecasts_where_model_wins_in_every_country(countries, origins) -> pd.DataFrame:
@@ -190,6 +148,14 @@ def test_compare_with_no_origin_is_missing_not_an_error():
 def test_size_simulation_is_repeatable_and_bounded():
     a, b = simulate_size(120, 12, 14, reps=300), simulate_size(120, 12, 14, reps=300)
     assert a == b and 0.02 < a[0] < 0.60 and a[1] < 0
+
+
+def test_size_simulation_gives_the_numbers_it_gave_when_the_rules_were_committed():
+    # docs/READING-RULES-eu-growth.md binds the simulation as committed with it. These are its numbers at one
+    # set of dimensions, with the committed repetitions and seed: a change of them is a change of the rules.
+    rate, critical = simulate_size(30, 12, 12)
+    assert rate == pytest.approx(0.1315, abs=1e-12)
+    assert critical == pytest.approx(-1.5662887, abs=1e-6)
 
 
 def test_size_simulation_depends_on_the_seed_and_on_every_dimension():

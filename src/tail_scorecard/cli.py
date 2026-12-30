@@ -1,6 +1,8 @@
 """The command line: an application's commands, by default those of us-costs.
 
 For us-costs: check-series, fetch, backtest, score, same-rows, report, and all of them in that order.
+For eu-growth (--app eu-growth): find-series; then check-series, fetch, backtest, score, report, and all of
+those five in that order.
 """
 
 import argparse
@@ -14,6 +16,7 @@ from tail_scorecard.sources import SourceError
 __all__ = ["UsageError", "main", "require_reading_rules"]
 
 DEFAULT_APP = "us-costs"
+ALL = "all"  # every application has it: its steps in order, after the check of its reading rules
 
 
 def _add_app(parser: argparse.ArgumentParser) -> None:
@@ -22,8 +25,17 @@ def _add_app(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _all_help(application: Application) -> str:
+    *first, last = application.all_steps
+    steps = f"{', '.join(first)} and {last}" if first else last
+    return f"{steps}, stopping at the first that fails"
+
+
 def _parser(application: Application = APPLICATIONS[DEFAULT_APP]) -> argparse.ArgumentParser:
-    """The parser of one application's commands; the cache and the results default to its directories."""
+    """The parser of one application's commands; the cache and the results default to its directories.
+
+    A command takes --data and --results, and whatever else the application gives it in `options`.
+    """
     shared = argparse.ArgumentParser(add_help=False)
     shared.add_argument(
         "--data", type=Path, default=application.data, metavar="DIR", help=f"the cache (default: {application.data})"
@@ -41,8 +53,9 @@ def _parser(application: Application = APPLICATIONS[DEFAULT_APP]) -> argparse.Ar
     commands = parser.add_subparsers(dest="command", required=True)
     for name in application.commands:
         command = commands.add_parser(name, parents=[shared], help=application.help[name])
-        if name == "backtest":
-            command.add_argument("--targets", nargs="+", metavar="KEY", help="registry keys (default: every target)")
+        if name in application.options:
+            application.options[name](command)
+    commands.add_parser(ALL, parents=[shared], help=_all_help(application))
     return parser
 
 
@@ -53,11 +66,24 @@ def _application(argv: list[str] | None) -> Application:
     return APPLICATIONS[named.parse_known_args(argv)[0].app]
 
 
+def _all(application: Application, args: argparse.Namespace) -> int:
+    """The application's steps in order, stopping at the first that fails; none runs without its reading rules."""
+    require_reading_rules(application.rules)
+    for name in application.all_steps:
+        code = application.commands[name](args)
+        if code != 0:
+            return code
+    return 0
+
+
 def main(argv=None) -> int:
     """Run one command; return 0, or 1 when a series fails its check, or 2 when the command could not run."""
     args = _parser(_application(argv)).parse_args(argv)
+    application = APPLICATIONS[args.app]
     try:
-        return APPLICATIONS[args.app].commands[args.command](args)
+        if args.command == ALL:
+            return _all(application, args)
+        return application.commands[args.command](args)
     except (SourceError, UsageError) as error:
         print(f"tail-scorecard: {error}", file=sys.stderr)
         return 2
