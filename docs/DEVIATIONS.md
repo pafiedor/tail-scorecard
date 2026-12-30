@@ -231,3 +231,22 @@ Not confirmed from the ECB's own pages: the column names `TIME_PERIOD` and `OBS_
 as `2020-Q1`. Both come from third-party descriptions of the service. `ecb_series` accepts only months
 (`2020-01`) and quarters in that form, and reports an error for a response without those columns, with any
 other period, or with two values for one period; the first fetch will show whether they are right.
+
+## 2026-12-30: the test threshold of the second application is fixed by its recipe, not as a number
+
+The design of the second application asks that the simulation of the test's size, its seed and the resulting
+threshold be committed with the wording rules. `docs/READING-RULES-eu-growth.md` commits the simulation and
+its seed, and not the threshold as a number. The simulation is run at the dimensions of each labelled
+comparison (the number of origins in the full sample, the horizon, and the median number of countries at an
+origin, rounded down), and the first and the last are not known until the backtest has run on real data, which
+the rules must precede.
+
+What is fixed in the rules file instead is everything that determines the numbers: the data generation and the
+order of its draws, `SIZE_REPS` = 2000, `SIZE_SEED` = 20261230, which dimensions are plugged in, how the
+rejection rate and the 10% critical value are computed, `SIZE_LIMIT` = 0.12, and the rule each outcome selects.
+The code is `tail_scorecard.eu_growth.scoring.simulate_size`, committed with the rules file; it gives the same
+result for the same arguments. The command `score` writes the rejection rate, the critical value and the rule
+that applied to `test_size.csv`, one row per labelled comparison.
+
+Nothing in the procedure can be chosen after the scores are read: the only inputs that come from the backtest
+are counts of origins and of countries.

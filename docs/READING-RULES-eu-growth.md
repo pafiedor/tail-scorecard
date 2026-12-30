@@ -1,0 +1,102 @@
+# Reading rules of the second application (`eu-growth`)
+
+These rules fix the words the README may use about a model against a benchmark in the second application,
+growth at risk and the credit perimeter. They were fixed on 30 December 2026, before any backtest of this
+application on real data, and this file is not edited afterwards. The first application has its own rules in
+a separate file; nothing here applies to it or changes it.
+
+## What is labelled
+
+Six comparisons, at the 0.10 quantile only. At each of the two horizons, 4 quarters and 12 quarters:
+
+1. `bank_credit` against `stress`
+2. `total_credit` against `stress`
+3. `total_credit` against `bank_credit`
+
+The first name is the model, the second the benchmark. Everything else is reported as numbers without a
+label: the other quantiles, every other comparison, skill by country, and scores for the panel that includes
+Ireland and Luxembourg.
+
+## Scoring
+
+- **Loss.** The pinball loss at the quantile, per country and origin. Origins are quarter ends. At each
+  origin the loss of the model and the loss of the benchmark are averaged across the countries for which both
+  have a forecast and the outcome is known. A comparison is scored on that one series of pairs per origin:
+  countries are not counted as separate observations.
+- **Skill.** One minus the ratio of the model's mean loss over the origins to the benchmark's.
+- **Test.** The Diebold-Mariano test on the series of the model's loss less the benchmark's: Newey-West
+  variance with Bartlett weights and lag h - 1 for a horizon of h quarters, the Harvey-Leybourne-Newbold
+  small-sample correction, and Student's t with one degree of freedom fewer than there are origins. A negative
+  statistic favours the model. The p-value is one-sided, and a small one favours the model. With fewer than 30
+  origins there is no p-value.
+- **Windows.** The window of a forecast is the quarters after its base quarter up to and including its outcome
+  quarter. The number of windows reported is the number of origins divided by h, rounded down: the windows
+  that do not overlap, not origins times countries.
+- **Samples.** Three:
+  - `full`: every forecast;
+  - `ex_2020_21`: without the forecasts whose window touches 2020Q1 to 2021Q4, both quarters included;
+  - `ex_2008_13`: without the forecasts whose window touches 2008Q1 to 2013Q4, both quarters included.
+
+## The size of the test is measured before the test is used
+
+The test above is known to reject too often when windows overlap. So, for each of the six comparisons, it is
+first simulated with no true difference between the two forecasters, at the dimensions of that comparison in
+the full sample:
+
+- the number of origins;
+- the horizon h;
+- the number of countries: the median, across those origins, of the number of countries in the average,
+  rounded down.
+
+The simulation is `tail_scorecard.eu_growth.scoring.simulate_size`, as committed with this file. It has
+`SIZE_REPS` = 2000 repetitions and uses numpy's default generator, started from `SIZE_SEED` = 20261230 for
+each comparison. Each repetition draws, in this order, all standard normal:
+
+1. a common shock for each of (origins + h - 1) quarters;
+2. a country shock for each of those quarters and each country, quarter by quarter;
+3. one value per origin for the first forecaster's error;
+4. one value per origin for the second forecaster's error.
+
+A country's shock in a quarter is the common shock plus its country shock. Its outcome at an origin is the sum
+of its shocks over the h quarters that follow, so the windows of neighbouring origins overlap, and the outcome
+has a standard deviation of the square root of 2h. Each forecaster reports the true 0.10 quantile of the
+outcome (that standard deviation times the 0.10 quantile of the standard normal distribution) plus its own
+error, the same for every country. The error is a first-order autoregression across origins with coefficient
+0.9 and a stationary standard deviation of 0.3 times the outcome's, started from its stationary distribution.
+The two errors are independent, so neither forecaster is better. The first plays the model, the second the
+benchmark, and the comparison is scored at the 0.10 quantile and tested exactly as above.
+
+Two numbers come out:
+
+- the **rejection rate**: the share of the 2000 repetitions with a p-value below 0.10;
+- the **critical value**: the 10th percentile of the 2000 statistics (numpy's default, linear interpolation).
+
+`SIZE_LIMIT` = 0.12. The test **passes** when:
+
+- the rejection rate is at most 0.12 and the p-value is below 0.10; or
+- the rejection rate is above 0.12 and the statistic is below the critical value.
+
+It does not pass when the statistic, the p-value, the rejection rate or the critical value is missing.
+
+The rejection rates and critical values are not written in this file: they depend on the number of origins and
+of countries in the backtest, which are not known before it is run. They are fixed by the procedure above, and
+the command `score` writes them to `test_size.csv`, one row per labelled comparison, with the dimensions used
+and the rule that applied.
+
+## The words
+
+For a labelled comparison, the full-sample condition is: skill above zero in `full`, and the test passes in
+`full`.
+
+- "beats": the full-sample condition holds, and skill is above zero in both `ex_2020_21` and `ex_2008_13`.
+- "beats only with 2008-13": the full-sample condition holds, skill is above zero in `ex_2020_21` and is not
+  above zero in `ex_2008_13`.
+- "beats only with 2020-21": the full-sample condition holds, skill is above zero in `ex_2008_13` and is not
+  above zero in `ex_2020_21`.
+- "beats only with both episodes": the full-sample condition holds, and skill is above zero in neither
+  `ex_2020_21` nor `ex_2008_13`.
+- "does not beat": anything else.
+
+A skill that is missing is not above zero.
+
+`tail_scorecard.eu_growth.verdict.verdict` and `scoring.passes` implement them.
