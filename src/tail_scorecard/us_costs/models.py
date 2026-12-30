@@ -39,6 +39,23 @@ def unconditional(
     return {q: float(value) for q, value in zip(quantiles, np.quantile(y, quantiles), strict=True)}
 
 
+def quantile_coefficients(y: np.ndarray, exog: np.ndarray, quantiles: tuple[float, ...]) -> list[np.ndarray] | None:
+    """The coefficients of the quantile regression of `y` on `exog`, one array per quantile.
+
+    None when the columns of `exog` are linearly dependent or the fit raises. An estimate at statsmodels'
+    iteration limit is returned as it is.
+    """
+    if np.linalg.matrix_rank(exog) < exog.shape[1]:  # coefficients not pinned down: no forecast
+        return None
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # the iteration limit included: its estimate is used
+        try:
+            regression = QuantReg(y, exog)
+            return [regression.fit(q=q).params for q in quantiles]
+        except Exception:  # whatever statsmodels raises from a fit means no forecast
+            return None
+
+
 def _quantile_regression(columns: tuple[str, ...]) -> Model:
     """A model that regresses `y` on a constant and `columns`, one quantile at a time."""
     names = list(columns)
@@ -51,15 +68,9 @@ def _quantile_regression(columns: tuple[str, ...]) -> Model:
         if len(rows) < MIN_ROWS or np.isnan(at).any():
             return _missing(quantiles)
         exog = np.column_stack([np.ones(len(rows)), rows[:, :-1]])
-        if np.linalg.matrix_rank(exog) < exog.shape[1]:  # coefficients not pinned down: no forecast
+        params = quantile_coefficients(rows[:, -1], exog, quantiles)
+        if params is None:
             return _missing(quantiles)
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")  # the iteration limit included: its estimate is used
-            try:
-                regression = QuantReg(rows[:, -1], exog)
-                params = [regression.fit(q=q).params for q in quantiles]
-            except Exception:  # whatever statsmodels raises from a fit means no forecast
-                return _missing(quantiles)
         forecast = {q: float(at @ beta) for q, beta in zip(quantiles, params, strict=True)}
         return forecast if np.isfinite(list(forecast.values())).all() else _missing(quantiles)
 
@@ -67,14 +78,21 @@ def _quantile_regression(columns: tuple[str, ...]) -> Model:
 
 
 def garch(
-    train: pd.DataFrame, now: pd.Series, monthly: pd.Series, horizon: int, quantiles: tuple[float, ...]
+    train: pd.DataFrame,
+    now: pd.Series,
+    monthly: pd.Series,
+    horizon: int,
+    quantiles: tuple[float, ...],
+    *,
+    min_rows: int = MIN_ROWS,
 ) -> Forecast:
     """AR(1) with GARCH(1,1) Student-t errors on the monthly changes, simulated `horizon` months ahead.
 
-    The forecast is the quantile, across the simulated paths, of the sum of the monthly changes.
+    The forecast is the quantile, across the simulated paths, of the sum of the monthly changes. Fewer than
+    `min_rows` changes give no forecast. The changes need not be monthly: the horizon is in their periods.
     """
     changes = monthly.dropna().to_numpy(dtype=float)
-    if len(changes) < MIN_ROWS:
+    if len(changes) < min_rows:
         return _missing(quantiles)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
