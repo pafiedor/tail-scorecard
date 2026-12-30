@@ -19,7 +19,9 @@ from tail_scorecard import __version__
 
 FRED_SERIES_URL = "https://api.stlouisfed.org/fred/series"
 FRED_OBSERVATIONS_URL = "https://api.stlouisfed.org/fred/series/observations"
+FRED_SEARCH_URL = "https://api.stlouisfed.org/fred/series/search"
 GSCPI_URL = "https://www.newyorkfed.org/medialibrary/research/interactives/gscpi/downloads/gscpi_data.xlsx"
+ECB_DATA_URL = "https://data-api.ecb.europa.eu/service/data"
 
 KEY_VARIABLE = "FRED_API_KEY"
 USER_AGENT_VARIABLE = "TAIL_SCORECARD_USER_AGENT"
@@ -35,7 +37,18 @@ MAX_ATTEMPTS = 5
 BACKOFF_SECONDS = 2.0  # doubled after each failed attempt
 
 COLUMNS = ["obs_date", "value", "realtime_start", "realtime_end"]
+SEARCH_COLUMNS = [
+    "id",
+    "title",
+    "units",
+    "frequency",
+    "seasonal_adjustment",
+    "observation_start",
+    "observation_end",
+    "last_updated",
+]
 DATE_TEXT_FORMATS = ("%Y-%m-%d", "%d-%b-%Y", "%b-%Y", "%Y-%m")
+ECB_PERIOD = re.compile(r"\d{4}-(\d{2}|Q[1-4])")  # a month or a quarter
 
 
 class SourceError(Exception):
@@ -115,7 +128,7 @@ def _fred_json(url, params, get, sleep, what) -> dict:
 
 
 def fred_metadata(code: str, get=None, sleep=None) -> dict:
-    """The FRED metadata of one series: title, frequency, units and so on."""
+    """The FRED metadata of one series: title, frequency, units, observation_end and so on."""
     what = f"FRED metadata for {code}"
     params = {"series_id": code, "api_key": _api_key(), "file_type": "json"}
     payload = _fred_json(FRED_SERIES_URL, params, get, sleep, what)
@@ -123,6 +136,18 @@ def fred_metadata(code: str, get=None, sleep=None) -> dict:
         return dict(payload["seriess"][0])
     except (KeyError, IndexError, TypeError, ValueError):
         raise SourceError(f"{what}: the response holds no series") from None
+
+
+def fred_search(text: str, limit: int = 20, get=None, sleep=None) -> pd.DataFrame:
+    """The series FRED's full-text search finds for `text`, best match first, at most `limit` of them."""
+    what = f"FRED search for {text!r}"
+    params = {"search_text": text, "api_key": _api_key(), "file_type": "json", "limit": limit}
+    payload = _fred_json(FRED_SEARCH_URL, params, get, sleep, what)
+    try:
+        rows = [{column: entry[column] for column in SEARCH_COLUMNS} for entry in payload["seriess"]]
+    except (KeyError, TypeError):
+        raise SourceError(f"{what}: the response holds no list of series") from None
+    return pd.DataFrame(rows, columns=SEARCH_COLUMNS)
 
 
 def _realtime_end(text: str) -> pd.Timestamp:
@@ -238,6 +263,43 @@ def gscpi_latest(get=None, sleep=None) -> pd.DataFrame:
     return _gscpi_frame(sheets, fetch_date)
 
 
+def _ecb_date(text: str) -> pd.Timestamp:
+    """The first day of a month (`2020-01`) or of a quarter (`2020-Q1`)."""
+    if not ECB_PERIOD.fullmatch(text):
+        raise ValueError(f"{text!r} is not a month or a quarter")
+    return pd.Period(text).to_timestamp()
+
+
+def ecb_series(key: str, get=None, sleep=None) -> pd.DataFrame:
+    """One monthly or quarterly ECB series as published today: one vintage, dated the day it was fetched.
+
+    `key` is the full series key, `<dataflow>.<rest>`.
+    """
+    what = f"ECB series {key}"
+    dataflow, _, rest = key.partition(".")
+    if not dataflow or not rest:
+        raise SourceError(f"{what}: the key is not of the form <dataflow>.<rest>")
+    fetch_date = pd.Timestamp.today().normalize()
+    response = _request(f"{ECB_DATA_URL}/{dataflow}/{rest}", {"format": "csvdata"}, get, sleep, what)
+    try:
+        table = pd.read_csv(io.BytesIO(response.content), dtype=str, keep_default_na=False)
+        frame = pd.DataFrame(
+            {
+                "obs_date": [_ecb_date(text) for text in table["TIME_PERIOD"]],
+                "value": [float(text) if text else float("nan") for text in table["OBS_VALUE"]],
+                "realtime_start": fetch_date,
+                "realtime_end": OPEN_END,
+            }
+        )
+    except (KeyError, ValueError) as error:
+        raise SourceError(_scrub(f"{what}: the response could not be read as a series ({error})", None)) from None
+    if frame.empty:
+        raise SourceError(f"{what}: the response holds no observations")
+    if frame["obs_date"].duplicated().any():
+        raise SourceError(f"{what}: the response holds more than one value for a period")
+    return _typed(frame)
+
+
 def _write_atomically(frame: pd.DataFrame, path: Path) -> None:
     """Write beside the target and rename over it, so the target is either the old file or the whole new one."""
     temporary = path.with_name(f".{path.name}.tmp")
@@ -261,6 +323,8 @@ def fetch_all(registry: pd.DataFrame, cache_dir: Path, get=None, sleep=None) -> 
                 frame = fred_vintages(row.code, get=get, sleep=sleep)
             elif row.source == "nyfed_gscpi":
                 frame = gscpi_latest(get=get, sleep=sleep)
+            elif row.source == "ecb":
+                frame = ecb_series(row.code, get=get, sleep=sleep)
             else:
                 raise SourceError(f"unknown source {row.source!r}")
             cache_dir.mkdir(parents=True, exist_ok=True)

@@ -1,4 +1,8 @@
-from tail_scorecard.registry import check_series, load_registry
+import pandas as pd
+import pytest
+
+from tail_scorecard import registry
+from tail_scorecard.registry import COLUMNS, check_series, load_registry
 
 GOOD = {
     "title": "Producer Price Index by Commodity: Special Indexes: Construction Materials",
@@ -54,3 +58,90 @@ def test_check_requires_every_title_part_case_insensitively():
     missing = check_series(row, {**GOOD, "title": "Inputs to Residential Construction, Services"})
     assert len(missing) == 1
     assert "Goods" in missing[0]
+
+
+def test_the_default_registry_has_the_fixed_columns_only():
+    assert list(load_registry().columns) == COLUMNS
+
+
+def test_a_named_registry_keeps_its_further_columns(tmp_path, monkeypatch):
+    (tmp_path / "data").mkdir()
+    header = ["frequency", *COLUMNS, "max_age_months"]
+    cells = ["Quarterly", "gdp_xx", "", "target", "GDP", "fred", "X", "", "2", ""]
+    (tmp_path / "data" / "other.csv").write_text(f"{','.join(header)}\n{','.join(cells)}\n", encoding="utf-8")
+    monkeypatch.setattr(registry, "files", lambda package: tmp_path)
+
+    reg = load_registry("other.csv")
+
+    assert list(reg.columns) == [*COLUMNS, "frequency", "max_age_months"]
+    row = reg.iloc[0]
+    assert (row["key"], row["pub_lag_months"], row["frequency"], row["max_age_months"]) == (
+        "gdp_xx",
+        2,
+        "Quarterly",
+        "",
+    )
+
+
+TODAY = pd.Timestamp("2026-12-30")
+QUARTERLY = {
+    "title": "t",
+    "frequency": "Quarterly, End of Period",
+    "units": "Percentage of GDP",
+    "seasonal_adjustment": "Not Seasonally Adjusted",
+    "observation_end": "2026-07-01",
+}
+
+
+def _quarterly_row(**extra):
+    return {"key": "gdp_xx", "code": "X", "title_must_contain": "", "frequency": "Quarterly", **extra}
+
+
+def test_a_stale_series_is_a_problem():
+    row = {"key": "gdp_xx", "code": "X", "title_must_contain": "", "frequency": "Quarterly", "max_age_months": "12"}
+    meta = {"title": "t", "frequency": "Quarterly", "observation_end": "2023-10-01"}
+    assert any("2023-10-01" in p for p in check_series(row, meta, today=pd.Timestamp("2026-12-30")))
+
+
+@pytest.mark.parametrize(("observation_end", "problems"), [("2025-12-30", 0), ("2025-12-29", 1), ("", 1)])
+def test_a_series_is_stale_when_its_end_is_before_the_limit_or_unknown(observation_end, problems):
+    meta = {**QUARTERLY, "observation_end": observation_end}
+    assert len(check_series(_quarterly_row(max_age_months="12"), meta, today=TODAY)) == problems
+
+
+def test_the_age_is_counted_from_the_current_date_by_default():
+    now = pd.Timestamp.today()
+    row = _quarterly_row(max_age_months="12")
+    recent = {**QUARTERLY, "observation_end": f"{now - pd.DateOffset(months=6):%Y-%m-%d}"}
+    old = {**QUARTERLY, "observation_end": f"{now - pd.DateOffset(months=18):%Y-%m-%d}"}
+    assert check_series(row, recent) == []
+    assert len(check_series(row, old)) == 1
+
+
+def test_the_frequency_of_the_row_replaces_the_expected_one():
+    assert check_series(_quarterly_row(), QUARTERLY) == []
+    problems = check_series(_quarterly_row(), {**QUARTERLY, "frequency": "Monthly"})
+    assert len(problems) == 1
+    assert "'Quarterly'" in problems[0]
+
+
+@pytest.mark.parametrize(
+    ("column", "field", "good", "bad"),
+    [
+        ("units_must_contain", "units", "percentage of gdp", "Chained"),
+        ("seasonal_adjustment_must_contain", "seasonal_adjustment", "Not Seasonally", "Annual Rate"),
+    ],
+)
+def test_units_and_adjustment_are_checked_when_the_row_asks(column, field, good, bad):
+    assert check_series(_quarterly_row(**{column: good}), QUARTERLY) == []
+    problems = check_series(_quarterly_row(**{column: bad}), QUARTERLY)
+    assert len(problems) == 1
+    assert "gdp_xx" in problems[0]
+    assert repr(bad) in problems[0]
+    assert repr(QUARTERLY[field]) in problems[0]
+
+
+def test_empty_further_columns_check_nothing_and_leave_the_monthly_default():
+    row = _quarterly_row(frequency="", units_must_contain="", seasonal_adjustment_must_contain="", max_age_months="")
+    assert check_series(row, {"title": "t", "frequency": "Monthly", "observation_end": "1990-01-01"}, today=TODAY) == []
+    assert "'Monthly'" in check_series(row, QUARTERLY, today=TODAY)[0]

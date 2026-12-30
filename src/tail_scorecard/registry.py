@@ -5,26 +5,59 @@ from importlib.resources import files
 import pandas as pd
 
 COLUMNS = ["key", "family", "role", "description", "source", "code", "title_must_contain", "pub_lag_months"]
-EXPECTED_FREQUENCY = "Monthly"
+EXPECTED_FREQUENCY = "Monthly"  # for a row that does not name its own
 
 
-def load_registry() -> pd.DataFrame:
-    """Read the packaged registry. Empty cells are empty strings, not NaN."""
-    with files("tail_scorecard").joinpath("data/registry.csv").open(encoding="utf-8") as f:
+def load_registry(name: str = "registry.csv") -> pd.DataFrame:
+    """Read the packaged registry `name`. Empty cells are empty strings, not NaN.
+
+    The fixed columns come first; any further column the file has follows, as text.
+    """
+    with files("tail_scorecard").joinpath(f"data/{name}").open(encoding="utf-8") as f:
         reg = pd.read_csv(f, dtype=str, keep_default_na=False)
     reg["pub_lag_months"] = reg["pub_lag_months"].astype(int)
-    return reg[COLUMNS]
+    return reg[[*COLUMNS, *(column for column in reg.columns if column not in COLUMNS)]]
 
 
-def check_series(row, metadata: dict) -> list[str]:
-    """Return the problems found comparing a series' metadata with its registry row; empty when it matches."""
-    problems = []
-    title = str(metadata.get("title", ""))
-    wanted = [part.strip() for part in str(row["title_must_contain"]).split(";") if part.strip()]
-    missing = [part for part in wanted if part.lower() not in title.lower()]
-    if missing:
-        problems.append(f"{row['key']} ({row['code']}): title {title!r} lacks {'; '.join(repr(p) for p in missing)}")
+def _cell(row, column: str) -> str:
+    """The row's text in `column`; empty when the registry has no such column."""
+    return str(row.get(column, "")).strip()
+
+
+def _lacks(row, column: str, metadata: dict, field: str) -> list[str]:
+    """The problem when the metadata `field` lacks any of the parts, split by `;`, that the row's `column` asks for."""
+    text = str(metadata.get(field, ""))
+    wanted = [part.strip() for part in _cell(row, column).split(";") if part.strip()]
+    missing = [part for part in wanted if part.lower() not in text.lower()]
+    if not missing:
+        return []
+    name = field.replace("_", " ")
+    return [f"{row['key']} ({row['code']}): {name} {text!r} lacks {'; '.join(repr(p) for p in missing)}"]
+
+
+def check_series(row, metadata: dict, today: pd.Timestamp | None = None) -> list[str]:
+    """Return the problems found comparing a series' metadata with its registry row; empty when it matches.
+
+    The title and the frequency are always checked. A row may also name its own `frequency`, parts its units and
+    its seasonal adjustment must contain (`units_must_contain`, `seasonal_adjustment_must_contain`), and
+    `max_age_months`: the last observation may not be dated more than that many months before `today`, which is
+    the current date by default. A column that is absent or empty checks nothing.
+    """
+    problems = _lacks(row, "title_must_contain", metadata, "title")
+    expected = _cell(row, "frequency") or EXPECTED_FREQUENCY
     frequency = str(metadata.get("frequency", ""))
-    if not frequency.strip().lower().startswith(EXPECTED_FREQUENCY.lower()):
-        problems.append(f"{row['key']} ({row['code']}): frequency {frequency!r}, expected {EXPECTED_FREQUENCY!r}")
+    if not frequency.strip().lower().startswith(expected.lower()):
+        problems.append(f"{row['key']} ({row['code']}): frequency {frequency!r}, expected {expected!r}")
+    problems += _lacks(row, "units_must_contain", metadata, "units")
+    problems += _lacks(row, "seasonal_adjustment_must_contain", metadata, "seasonal_adjustment")
+    max_age = _cell(row, "max_age_months")
+    if max_age:
+        today = pd.Timestamp.today().normalize() if today is None else today
+        end = str(metadata.get("observation_end", ""))
+        # an end that cannot be read is NaT, which is not on or after any date
+        if not pd.to_datetime(end, errors="coerce") >= today - pd.DateOffset(months=int(max_age)):
+            problems.append(
+                f"{row['key']} ({row['code']}): last observation {end!r}, more than {max_age} months before "
+                f"{today:%Y-%m-%d}"
+            )
     return problems

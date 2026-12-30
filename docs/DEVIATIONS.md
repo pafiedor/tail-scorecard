@@ -205,3 +205,29 @@ comparisons are not independent.
 (+0.03) and at all three quantiles at 3 months, for `ppi_resi_inputs_goods` at 0.9 and 0.95 at 3 months, and
 everywhere on the other four targets. On the producer-price targets, skill against `own_history` at 12 months
 is therefore measured against a benchmark that is itself worse than the quantiles of past changes.
+
+## 2026-12-30: the FRED search and the ECB data service checked against the documentation
+
+Two endpoints are added to `tail_scorecard.sources` for the second application. No request was made to either
+when they were written.
+
+FRED `fred/series/search`, checked on 2026-12-30 against its page in the FRED API documentation: the endpoint
+is `https://api.stlouisfed.org/fred/series/search`; `search_text` holds the words; `limit` is between 1 and
+1000 (1000 by default; `fred_search` asks for 20 unless told otherwise); `file_type=json`; the default
+`search_type` is `full_text`, ordered by `search_rank`, descending. The series are listed under `seriess`,
+each with the eight fields `fred_search` returns. The `fred/series` page shows `units` and `observation_end`
+in the entry of a series, which `fred_metadata` returns whole.
+
+ECB Data Portal: the documentation pages (`data.ecb.europa.eu/help/api/`) answered HTTP 503 to every attempt
+on 2026-12-30, so they were read only through the extracts a web search gives of them. According to those:
+
+- A data query is `https://data-api.ecb.europa.eu/service/data/<dataflow>/<key>`, as in the documentation's
+  example `https://data-api.ecb.europa.eu/service/data/EXR/M.USD.EUR.SP00.A?format=csvdata`. This is the form
+  in the plan: the dataflow is the part of the full series key before the first point.
+- CSV is asked for with the parameter `format=csvdata` or with the header `Accept: text/csv`. The code uses
+  the parameter, so requests to the ECB carry the same headers as all others.
+
+Not confirmed from the ECB's own pages: the column names `TIME_PERIOD` and `OBS_VALUE`, and quarters written
+as `2020-Q1`. Both come from third-party descriptions of the service. `ecb_series` accepts only months
+(`2020-01`) and quarters in that form, and reports an error for a response without those columns, with any
+other period, or with two values for one period; the first fetch will show whether they are right.

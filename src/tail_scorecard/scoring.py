@@ -45,8 +45,8 @@ def nw_variance(x: np.ndarray, lag: int) -> float:
     return variance
 
 
-def _t_statistic(x: np.ndarray, horizon: int, null_mean: float = 0.0) -> float:
-    """The mean of `x` less `null_mean`, over its standard error, for forecasts `horizon` months ahead.
+def t_statistic(x: np.ndarray, horizon: int, null_mean: float = 0.0) -> float:
+    """The mean of `x` less `null_mean`, over its standard error, for forecasts `horizon` periods ahead.
 
     The variance is Newey-West with lag `horizon - 1`, and the statistic carries the Harvey-Leybourne-Newbold
     small-sample correction. It is to be read against Student's t with `len(x) - 1` degrees of freedom. NaN
@@ -64,6 +64,9 @@ def _t_statistic(x: np.ndarray, horizon: int, null_mean: float = 0.0) -> float:
     return float((np.mean(x) - null_mean) / np.sqrt(variance / n) * np.sqrt(correction))
 
 
+_t_statistic = t_statistic  # the name it had before it was public
+
+
 def _two_sided_p(statistic: float, df: int) -> float:
     """The two-sided p-value of `statistic` against Student's t with `df` degrees of freedom."""
     return float(ContrastResults(t=statistic, df_denom=df).pvalue)
@@ -77,7 +80,7 @@ def dm_test(loss_model, loss_bench, horizon: int) -> float:
     difference = np.asarray(loss_model, dtype=float) - np.asarray(loss_bench, dtype=float)
     if len(difference) < MIN_DM_PAIRS:
         return np.nan
-    statistic = _t_statistic(difference, horizon)
+    statistic = t_statistic(difference, horizon)
     if np.isnan(statistic):
         return np.nan
     tail = _two_sided_p(statistic, len(difference) - 1) / 2
@@ -94,17 +97,24 @@ def coverage_test(y, q, tau, horizon) -> tuple[float, float]:
     if len(hits) == 0:
         return np.nan, np.nan
     hit_rate = float(hits.mean())
-    statistic = _t_statistic(hits, horizon, 1 - tau)
+    statistic = t_statistic(hits, horizon, 1 - tau)
     if np.isnan(statistic):
         return hit_rate, np.nan
     return hit_rate, _two_sided_p(statistic, len(hits) - 1)
+
+
+def touches(
+    first: pd.PeriodIndex, last: pd.PeriodIndex, episode_first: pd.Period, episode_last: pd.Period
+) -> np.ndarray:
+    """Whether each run of periods from `first` to `last`, both included, overlaps the episode, ends included."""
+    return np.asarray((first <= episode_last) & (last >= episode_first))
 
 
 def touches_episode(rows: pd.DataFrame) -> pd.Series:
     """Whether the months after `base_month` up to and including `outcome_month` touch 2021-01 to 2022-12."""
     first = pd.PeriodIndex(rows["base_month"], freq="M") + 1
     last = pd.PeriodIndex(rows["outcome_month"], freq="M")
-    return pd.Series((first <= EPISODE_LAST) & (last >= EPISODE_FIRST), index=rows.index)
+    return pd.Series(touches(first, last, EPISODE_FIRST, EPISODE_LAST), index=rows.index)
 
 
 def against(losses: pd.DataFrame, model: str, benchmark: str, horizon: int) -> tuple[float, float]:

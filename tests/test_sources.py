@@ -131,7 +131,13 @@ def test_paging_collects_every_page(key):
 
 
 def test_metadata_returns_the_series_entry(key):
-    entry = {"id": "ABC", "title": "A title", "frequency": "Monthly"}
+    entry = {
+        "id": "ABC",
+        "title": "A title",
+        "frequency": "Monthly",
+        "units": "Index",
+        "observation_end": "2026-11-01",
+    }
     get = FakeGet(FakeResponse(200, {"realtime_start": "2026-12-19", "realtime_end": "2026-12-19", "seriess": [entry]}))
     assert sources.fred_metadata("ABC", get=get) == entry
     url, params = get.calls[0]
@@ -394,6 +400,135 @@ def test_fetch_all_uses_the_supply_chain_source_without_a_key(monkeypatch, tmp_p
     status = sources.fetch_all(registry_frame(("supply_chain", "nyfed_gscpi", "")), tmp_path, get=get)
     assert status == {"supply_chain": "ok"}
     assert len(sources.load_cache(tmp_path)["supply_chain"]) == 3
+
+
+# --- FRED search --------------------------------------------------------------------------------------------------
+
+SEARCH_COLUMNS = [
+    "id",
+    "title",
+    "units",
+    "frequency",
+    "seasonal_adjustment",
+    "observation_start",
+    "observation_end",
+    "last_updated",
+]
+
+
+def test_fred_search_returns_one_row_per_series_in_the_order_of_the_answer(key):
+    found = [{**{column: f"{column} {n}" for column in SEARCH_COLUMNS}, "popularity": n} for n in (2, 1)]
+    get = FakeGet(FakeResponse(200, {"count": 2, "seriess": found}))
+    frame = sources.fred_search("credit to households", limit=5, get=get)
+
+    assert list(frame.columns) == SEARCH_COLUMNS
+    assert list(frame["id"]) == ["id 2", "id 1"]
+    assert list(frame["last_updated"]) == ["last_updated 2", "last_updated 1"]
+    url, params = get.calls[0]
+    assert url == "https://api.stlouisfed.org/fred/series/search"
+    assert params == {"search_text": "credit to households", "api_key": key, "file_type": "json", "limit": 5}
+
+
+def test_fred_search_that_finds_nothing_is_an_empty_table(key):
+    get = FakeGet(FakeResponse(200, {"count": 0, "seriess": []}))
+    frame = sources.fred_search("nothing", get=get)
+    assert list(frame.columns) == SEARCH_COLUMNS
+    assert frame.empty
+    assert get.calls[0][1]["limit"] == 20
+
+
+@pytest.mark.parametrize("payload", [{"count": 1}, {"seriess": [{"id": "ABC"}]}])
+def test_fred_search_answer_without_the_expected_fields_raises_source_error(key, payload):
+    with pytest.raises(sources.SourceError):
+        sources.fred_search("credit", get=FakeGet(FakeResponse(200, payload)))
+
+
+def test_fred_search_never_prints_the_key(key, capsys):
+    refused = {"error_code": 400, "error_message": "Bad Request. api_key=SECRET123 is not registered."}
+    failure = requests.ConnectionError("failed: https://api.stlouisfed.org/fred/series/search?api_key=SECRET123&x=1")
+    for get in (FakeGet(FakeResponse(400, refused)), FakeGet(*[failure] * sources.MAX_ATTEMPTS)):
+        with pytest.raises(sources.SourceError) as caught:
+            sources.fred_search("credit", get=get, sleep=FakeSleep())
+        assert "SECRET123" not in str(caught.value)
+        assert caught.value.__suppress_context__ or caught.value.__context__ is None
+    printed = capsys.readouterr()
+    assert "SECRET123" not in printed.out + printed.err
+
+
+# --- ECB data service ---------------------------------------------------------------------------------------------
+
+
+def ecb_csv(*observations):
+    lines = ["KEY,FREQ,TIME_PERIOD,OBS_VALUE,TITLE", *(f'K,M,{p},{v},"a, title"' for p, v in observations)]
+    return FakeResponse(200, content="\r\n".join(lines).encode())
+
+
+def test_ecb_series_is_one_vintage_dated_the_fetch_day(monkeypatch):
+    monkeypatch.delenv("FRED_API_KEY", raising=False)
+    get = FakeGet(ecb_csv(("2020-01", "0.125"), ("2020-02", ""), ("2020-03", "NaN"), ("2020-04", "1E-2")))
+    before = pd.Timestamp.today().normalize()
+    frame = sources.ecb_series("FLOW.M.XX.A", get=get)
+    after = pd.Timestamp.today().normalize()
+
+    assert list(frame.columns) == COLUMNS
+    assert list(frame["obs_date"]) == list(pd.date_range("2020-01-01", periods=4, freq="MS"))
+    assert frame["value"].fillna(-1.0).tolist() == [0.125, -1.0, -1.0, 0.01]
+    assert frame["realtime_start"].nunique() == 1
+    assert before <= frame["realtime_start"].iloc[0] <= after
+    assert set(frame["realtime_end"]) == {OPEN_END}
+    for column in ("obs_date", "realtime_start", "realtime_end"):
+        assert frame[column].dtype == "datetime64[ns]"
+    assert get.calls == [("https://data-api.ecb.europa.eu/service/data/FLOW/M.XX.A", {"format": "csvdata"})]
+
+
+def test_ecb_quarters_become_the_first_day_of_the_quarter():
+    frame = sources.ecb_series("FLOW.Q.XX", get=FakeGet(ecb_csv(("2020-Q1", "1"), ("2020-Q4", "2"))))
+    assert list(frame["obs_date"]) == [pd.Timestamp("2020-01-01"), pd.Timestamp("2020-10-01")]
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        FakeResponse(200, content=b""),
+        FakeResponse(200, content=b"<html>not a table</html>"),
+        FakeResponse(200, content=b"\xff\xfe\x00"),
+        ecb_csv(),
+        ecb_csv(("2020-01-15", "1")),
+        ecb_csv(("2020-13", "1")),
+        ecb_csv(("2020-01", "high")),
+        ecb_csv(("2020-01", "1"), ("2020-01", "2")),
+    ],
+    ids=["empty", "html", "bytes", "no rows", "a day", "month 13", "not a number", "two series"],
+)
+def test_ecb_answer_that_is_not_one_series_raises_source_error(response):
+    with pytest.raises(sources.SourceError) as caught:
+        sources.ecb_series("FLOW.M.XX", get=FakeGet(response))
+    assert "FLOW.M.XX" in str(caught.value)
+    assert "\n" not in str(caught.value)
+
+
+@pytest.mark.parametrize("code", ["", "FLOW", "FLOW.", ".M.XX"])
+def test_ecb_key_without_a_dataflow_and_a_rest_is_refused_before_any_request(code):
+    get = FakeGet()
+    with pytest.raises(sources.SourceError):
+        sources.ecb_series(code, get=get)
+    assert get.calls == []
+
+
+def test_ecb_series_is_retried_on_a_server_error():
+    sleep = FakeSleep()
+    frame = sources.ecb_series("FLOW.M.XX", get=FakeGet(FakeResponse(503), ecb_csv(("2020-01", "1"))), sleep=sleep)
+    assert len(frame) == 1
+    assert len(sleep.calls) == 1
+
+
+def test_fetch_all_uses_the_ecb_source(tmp_path):
+    get = FakeGet(ecb_csv(("2020-01", "1.5")), FakeResponse(404))
+    registry = registry_frame(("stress_xx", "ecb", "FLOW.M.XX"), ("stress_yy", "ecb", "FLOW.M.YY"))
+    status = sources.fetch_all(registry, tmp_path, get=get)
+    assert status["stress_xx"] == "ok"
+    assert "404" in status["stress_yy"]
+    assert sources.load_cache(tmp_path)["stress_xx"]["value"].tolist() == [1.5]
 
 
 # --- default transport --------------------------------------------------------------------------------------------

@@ -2,7 +2,17 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from tail_scorecard.scoring import coverage_test, dm_test, nw_variance, pinball, scorecard
+from tail_scorecard import scoring
+from tail_scorecard.scoring import (
+    coverage_test,
+    dm_test,
+    nw_variance,
+    pinball,
+    scorecard,
+    t_statistic,
+    touches,
+    touches_episode,
+)
 
 COLUMNS = [
     "target",
@@ -252,3 +262,39 @@ def test_coverage_p_with_two_origins_is_the_cauchy_tail():
     hit_rate, p = coverage_test([1.0, 0.0], [0.5, 0.5], 0.9, 1)
     assert hit_rate == 0.5
     assert p == pytest.approx(2 * (0.5 - np.arctan(0.8) / np.pi), abs=1e-12)
+
+
+def test_t_statistic_is_the_mean_over_its_corrected_standard_error():
+    x = np.array([1.0, 2.0, 3.0, 4.0])
+    # one step ahead: variance 1.25 over 4 observations, correction (4 + 1 - 2) / 4
+    expected = (2.5 - 2.0) / np.sqrt(1.25 / 4) * np.sqrt(3 / 4)
+    assert t_statistic(x, 1, 2.0) == pytest.approx(expected)
+    assert t_statistic(x, 1) == pytest.approx(5 * expected)
+    assert np.isnan(t_statistic(np.ones(4), 1))
+    assert scoring._t_statistic is t_statistic
+
+
+def test_touches_counts_an_overlap_at_either_end():
+    first = pd.PeriodIndex(["2019Q2", "2022Q1", "2017Q1"], freq="Q")
+    last = pd.PeriodIndex(["2020Q1", "2023Q4", "2019Q4"], freq="Q")
+    assert touches(first, last, pd.Period("2020Q1"), pd.Period("2021Q4")).tolist() == [True, False, False]
+
+
+def test_touches_counts_the_last_period_and_a_window_around_the_episode():
+    first = pd.PeriodIndex(["2021Q4", "2019Q1"], freq="Q")
+    last = pd.PeriodIndex(["2022Q3", "2023Q1"], freq="Q")
+    result = touches(first, last, pd.Period("2020Q1"), pd.Period("2021Q4"))
+    assert isinstance(result, np.ndarray)
+    assert result.tolist() == [True, True]
+
+
+def test_touches_episode_leaves_out_the_base_month_and_keeps_the_index():
+    rows = pd.DataFrame(
+        {
+            "base_month": pd.to_datetime(["2020-11-01", "2020-12-01", "2022-11-01", "2022-12-01"]),
+            "outcome_month": pd.to_datetime(["2020-12-01", "2021-01-01", "2023-02-01", "2023-03-01"]),
+        },
+        index=[7, 3, 5, 1],
+    )
+    expected = pd.Series([False, True, True, False], index=[7, 3, 5, 1])
+    pd.testing.assert_series_equal(touches_episode(rows), expected)
