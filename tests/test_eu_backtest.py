@@ -82,6 +82,13 @@ def joining_late(cache, country, quarters=1):
     return out
 
 
+def stopping(cache, key, last_quarter):
+    """`cache` with the series `key` ending with its observations of the quarter that starts on `last_quarter`."""
+    frame = cache[key]
+    after = last_quarter + pd.DateOffset(months=3)
+    return {**cache, key: frame[frame["obs_date"] < after].reset_index(drop=True)}
+
+
 def corrupt_everything_not_known_at(cache, registry, origin, seed=1):
     """`cache` with every value that `origin` could not know multiplied by noise: GDP, credit and stress.
 
@@ -222,6 +229,42 @@ def test_a_late_country_has_no_forecast_before_sixty_rows_and_breaks_nothing(run
         of(forecasts, country=others, model=own).drop(columns="n_rows"), before.drop(columns="n_rows")
     )
     assert (of(forecasts, country=others, model="garch")["n_rows"] == of(before, model="garch")["n_rows"]).all()
+
+
+@pytest.mark.parametrize("role", ["stress", "bank", "total"])
+def test_a_country_whose_input_stopped_has_no_forecast_once_it_cannot_be_carried(cache, registry, run, role):
+    """A series that stopped is carried two quarters; after that the country has no rows, not a partial set."""
+    stopped = "c01"
+    # the first origin forecasts from FIRST_BASE, two quarters after the last one the series has
+    cut = stopping(cache, f"{role}_{stopped}", FIRST_BASE - pd.DateOffset(months=6))
+    second = quarter_end(FIRST_ORIGIN, 1)
+    forecasts, notes = run_backtest(cut, registry, panel="all", last_origin=second)
+    assert notes.empty  # it is in the cache: it is not dropped, it has no rows at that origin
+    assert forecasts["forecast"].notna().all()
+
+    first = rows_at(forecasts, FIRST_ORIGIN)
+    assert sorted(first["country"].unique()) == COUNTRIES and len(first) == 12 * 6 * 3
+    later = rows_at(forecasts, second)
+    assert sorted(later["country"].unique()) == [country for country in COUNTRIES if country != stopped]
+    assert len(later) == 11 * 6 * 3
+    assert (later.groupby("country")["model"].nunique() == 6).all()
+
+    # its past rows stay in the pooled panel, and the others' own forecasts are those of the full panel
+    assert set(of(later, model=PANEL_MODELS)["n_rows"]) == {12 * 61}
+    own = ["unconditional", "garch"]
+    others = [country for country in COUNTRIES if country != stopped]
+    before = of(run[0], country=others, model=own, origin=second)
+    pd.testing.assert_frame_equal(of(later, model=own), before)
+
+
+def test_no_forecasts_at_an_origin_where_no_country_has_every_input(cache, registry):
+    cut = cache
+    for country in COUNTRIES:
+        cut = stopping(cut, f"stress_{country}", FIRST_BASE - pd.DateOffset(months=6))
+    forecasts, notes = run_backtest(cut, registry, panel="all", last_origin=quarter_end(FIRST_ORIGIN, 1))
+    assert notes.empty
+    assert set(forecasts["origin"]) == {FIRST_ORIGIN}
+    assert len(forecasts) == 12 * 6 * 3
 
 
 def test_a_late_country_delays_the_first_origin_when_it_is_the_tenth(cache, registry):

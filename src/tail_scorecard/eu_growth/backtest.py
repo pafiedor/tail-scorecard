@@ -4,8 +4,8 @@ At every origin each series of each country is taken as it was known then (`real
 features and the training rows are rebuilt from those series alone. For each horizon the countries' training
 rows are stacked into the same-rows panel (`features.same_rows`), and the five panel models are fitted on exactly
 that panel; GARCH is fitted on each country's quarterly growth from the first quarter of its rows in the panel.
-Each country is forecast from the last quarter of its GDP known at the origin. Outcomes are attached afterwards,
-from the latest vintage.
+Each country is forecast from the last quarter of its GDP known at the origin, and only when every feature is
+known for that quarter. Outcomes are attached afterwards, from the latest vintage.
 """
 
 from dataclasses import dataclass
@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from tail_scorecard.eu_growth import models
-from tail_scorecard.eu_growth.features import features, same_rows, training_rows
+from tail_scorecard.eu_growth.features import FEATURE_COLUMNS, features, same_rows, training_rows
 from tail_scorecard.realtime import known_at, latest
 from tail_scorecard.us_costs.models import reorder
 
@@ -129,10 +129,21 @@ def _stored(table: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
 
 
 def _horizon_rows(origin: pd.Timestamp, horizon: int, panel: pd.DataFrame, at: dict[str, CountryInputs]) -> list[dict]:
-    """The forecasts of every model for the countries of `panel`, the same rows of this origin and horizon."""
-    countries = pd.Index(panel["country"].unique(), name="country")
-    now = pd.DataFrame([at[country].feats.loc[at[country].base_quarter] for country in countries], index=countries)
-    first_quarter = {country: rows.index.min() for country, rows in panel.groupby("country")}
+    """The forecasts of every model for the countries of `panel`, the same rows of this origin and horizon.
+
+    A country of the panel is forecast only when every feature is known for its base quarter: a country with an
+    input that stopped, or that is further behind than it may be carried, has no rows, whatever the model. Its
+    rows stay in the panel the models are fitted on.
+    """
+    latest_features = {
+        country: at[country].feats.loc[at[country].base_quarter] for country in panel["country"].unique()
+    }
+    complete = [country for country, row in latest_features.items() if row[FEATURE_COLUMNS].notna().all()]
+    if not complete:
+        return []
+    countries = pd.Index(complete, name="country")
+    now = pd.DataFrame([latest_features[country] for country in countries], index=countries)
+    first_quarter = {country: panel.index[panel["country"] == country].min() for country in countries}
     growth1 = {country: at[country].feats["growth1"] for country in countries}
 
     # A panel model returns its forecasts already sorted. Asking for one quantile at a time gives them as
@@ -181,10 +192,11 @@ def run_backtest(
     `panel="main"` uses the registry's `main` rows only, `panel="all"` every row. Origins are quarter ends; they
     stop at `last_origin`, or at the last quarter end the archives of GDP cover. A horizon's first origin is the
     first at which `MIN_COUNTRIES` countries each have `MIN_ROWS` rows in the same-rows panel; from then on every
-    country in that panel is forecast, and a country that lacks an input or `MIN_ROWS` rows has no rows at that
-    origin. `base_quarter` is the last quarter of the country's GDP known at the origin, and the forecast is of
-    average annualised growth from it to `outcome_quarter`. `forecast` is the value after reordering; a model
-    that cannot forecast keeps its rows, with NaN. `n_rows` is the length of the same-rows panel the five panel
+    country in that panel is forecast for which every feature is known at its base quarter. A country that lacks
+    an input there, or `MIN_ROWS` rows, has no rows at that origin, for any model. `base_quarter` is the last
+    quarter of the country's GDP known at the origin, and the forecast is of average annualised growth from it to
+    `outcome_quarter`. `forecast` is the value after reordering; a model that cannot forecast keeps its rows,
+    with NaN. `n_rows` is the length of the same-rows panel the five panel
     models were fitted on and, for `garch`, of the growth history it was fitted on. `gdp_mode` and `credit_mode`
     say whether the country's GDP and its two credit series were read from their vintages at that origin
     (`vintage`) or from the latest values with a publication lag (`lagged`); stress is always lagged.
