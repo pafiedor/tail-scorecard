@@ -149,3 +149,46 @@ def test_the_rules_file_states_the_sample():
     assert f"carried forward at most {features.MAX_CARRY_QUARTERS} quarters" in sample
     assert f"A country with fewer than {backtest.MIN_ROWS} training rows at an origin is not in the rows" in sample
     assert features.FEATURE_COLUMNS == ["growth4", "growth1", "stress", "bank8", "total8"]
+
+
+def _sections() -> dict[str, str]:
+    rules = RULES.read_text(encoding="utf-8")
+    return {part.split("\n", 1)[0]: " ".join(part.split()) for part in rules.split("\n## ")[1:]}
+
+
+def test_the_rules_file_says_which_origins_are_counted():
+    scored = _sections()["Scoring"]
+    counted = (
+        "The origins of a comparison in a sample are those with at least one country for which both have a "
+        "forecast and the outcome is known"
+    )
+    assert counted in scored
+    assert "An origin whose outcome is not known yet for any country is not one of them" in scored
+    limit = f"the limit of {core.MIN_DM_PAIRS} origins and the simulation"
+    assert f"Only these are counted: in the skill, the test, the number of windows, {limit}" in scored
+    assert "- the number of origins, counted as above;" in RULES.read_text(encoding="utf-8")
+
+
+def test_the_rules_file_names_the_inputs():
+    forecast = _sections()["What is forecast, and by which models"]
+    assert "GDP is seasonally adjusted." in forecast
+    assert "the country-level index of financial stress of the European Central Bank (CLIFS), which is monthly" in (
+        forecast
+    )
+    assert "Both credit ratios are from the credit statistics of the Bank for International Settlements (BIS)" in (
+        forecast
+    )
+    assert "credit to the private non-financial sector, % of GDP, quarterly" in forecast
+    assert "from domestic banks for `bank_credit` and from all sectors for `total_credit`" in forecast
+
+
+def test_the_rules_file_says_what_known_at_the_origin_means():
+    forecast = _sections()["What is forecast, and by which models"]
+    assert "A series is known at an origin in one of two ways" in forecast
+    assert "on or after the date of the earliest vintage in the archive of the series" in forecast
+    assert "the values current on that day, without the observations first published later" in forecast
+    assert "the latest, revised values are used, cut off by the publication lag of the series" in forecast
+    assert "This second way is not real time" in forecast
+    assert "The stress index has no archive and is always read the second way" in forecast
+    assert "Each forecast records which way its GDP and its two credit ratios were read" in forecast
+    assert backtest.FORECAST_COLUMNS.count("gdp_mode") == backtest.FORECAST_COLUMNS.count("credit_mode") == 1

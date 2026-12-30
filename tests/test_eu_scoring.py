@@ -525,3 +525,29 @@ def test_a_labelled_comparison_with_too_few_origins_for_a_p_value_has_no_test_an
     ]
     assert full["skill"].item() > 0 and np.isnan(full["p"].item())
     assert _labels(card)[(4, "total_credit", "bank_credit")] == "does not beat"
+
+
+# origins whose outcome is not known yet
+
+
+def test_an_origin_with_no_known_outcome_is_not_counted_anywhere():
+    """40 origins forecast at 12 quarters, the last 12 with no outcome yet: 28 origins, and so no test."""
+    forecasts = synthetic_forecasts(
+        countries=14, origins=40, horizons=(12,), noise={"total_credit": 0.0, "bank_credit": 1.0}
+    )
+    last_twelve = forecasts["origin"].isin(sorted(forecasts["origin"].unique())[-12:])
+    forecasts.loc[last_twelve, "outcome"] = np.nan
+    assert forecasts.dropna(subset=["forecast"])["origin"].nunique() == 40
+    losses = origin_losses(forecasts, "total_credit", "bank_credit", LABEL_QUANTILE)
+    assert len(losses) == 28
+    compared = compare(losses, 12)
+    assert compared["n_origins"] == 28 and compared["n_windows"] == 2 and np.isnan(compared["p"])
+    card, size = scorecard(forecasts)
+    row = size.set_index(["model", "benchmark"]).loc[("total_credit", "bank_credit")]
+    assert row["n_origins"] == 28 and row["n_countries"] == 14
+    assert np.isnan(row["rejection_rate"]) and np.isnan(row["critical_value"]) and row["rule"] == "no test"
+    pair = (card["model"] == "total_credit") & (card["benchmark"] == "bank_credit")
+    assert (card.loc[pair & (card["sample"] == "full"), "n_origins"] == 28).all()
+    assert _labels(card)[(12, "total_credit", "bank_credit")] == "does not beat"
+    # counted as the file's Sample section counts origins, there would be a test: 40 is not under the limit
+    assert not np.isnan(simulate_size(40, 12, 14, reps=50)[0])

@@ -494,3 +494,18 @@ def test_an_outcome_not_yet_published_is_missing(cache, registry):
     )
     scored = attach_outcomes(forecasts, cache, registry)
     assert np.isfinite(scored["outcome"].iloc[0]) and np.isnan(scored["outcome"].iloc[1])
+
+
+def test_stress_is_read_with_its_publication_lag_even_at_an_origin_its_one_vintage_covers(cache, registry):
+    """The stress index has no archive. Fetched on or before an origin, it is still not read as a vintage."""
+    keys = {role: f"{role}_c01" for role in backtest.ROLES}
+    lags = registry.set_index("key")["pub_lag_months"].copy()
+    lags[keys["stress"]] = 6  # so that the lag, not GDP, decides the last quarter of stress that is known
+    fetched_on_the_origin = dict(cache)
+    fetched_on_the_origin[keys["stress"]] = cache[keys["stress"]].assign(realtime_start=FIRST_ORIGIN)
+    later = backtest._country_inputs(keys, cache, lags, FIRST_ORIGIN)
+    earlier = backtest._country_inputs(keys, fetched_on_the_origin, lags, FIRST_ORIGIN)
+    pd.testing.assert_frame_equal(earlier.feats, later.feats)
+    # the quarter of the base is past the lag: its stress is the value carried from the quarter before
+    stress = earlier.feats["stress"]
+    assert stress.loc[earlier.base_quarter] == stress.loc[earlier.base_quarter - pd.DateOffset(months=3)]

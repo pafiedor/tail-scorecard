@@ -1,6 +1,7 @@
 """The walk-forward backtest of the country panel: at each quarter end, forecast from what was known on that day.
 
-At every origin each series of each country is taken as it was known then (`realtime.known_at`), and the
+At every origin each series of each country is taken as it was known then (`realtime.known_at`; the stress
+index, which has no archive, always as the latest values with its publication lag, `realtime.lagged`), and the
 features and the training rows are rebuilt from those series alone. For each horizon the countries' training
 rows are stacked into the same-rows panel (`features.same_rows`), and the five panel models are fitted on exactly
 that panel; GARCH is fitted on each country's quarterly growth from the first quarter of its rows in the panel.
@@ -15,7 +16,7 @@ import pandas as pd
 
 from tail_scorecard.eu_growth import models
 from tail_scorecard.eu_growth.features import FEATURE_COLUMNS, features, same_rows, training_rows
-from tail_scorecard.realtime import known_at, latest
+from tail_scorecard.realtime import known_at, lagged, latest
 from tail_scorecard.us_costs.models import reorder
 
 HORIZONS = (4, 12)
@@ -99,7 +100,11 @@ def _country_inputs(
     """The inputs of one country at `origin`; None when one of its four series has nothing known yet."""
     known, modes = {}, {}
     for role in ROLES:
-        series, modes[role] = known_at(cache[keys[role]], origin, int(lags[keys[role]]))
+        frame, lag = cache[keys[role]], int(lags[keys[role]])
+        # stress has no archive: its one vintage is the day it was fetched, and it is never read as a vintage
+        series, modes[role] = (
+            (lagged(frame, origin, lag), "lagged") if role == "stress" else known_at(frame, origin, lag)
+        )
         known[role] = series.dropna()
         if known[role].empty:
             return None

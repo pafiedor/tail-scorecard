@@ -20,7 +20,7 @@ Ireland and Luxembourg.
 ## What is forecast, and by which models
 
 For each country, the forecast is of the average annualised growth of real GDP over the next h quarters.
-h is 4 and 12.
+GDP is seasonally adjusted. h is 4 and 12.
 
 The h quarters are counted from the base quarter, not from the origin. The base quarter of a country at an
 origin is the last quarter of its GDP known at the origin; it can differ between countries at one origin. The
@@ -28,14 +28,28 @@ outcome quarter is h quarters after the base quarter. The forecast, and the outc
 400/h times the log change of real GDP from the base quarter to the outcome quarter. The outcome is measured
 in the latest vintage of GDP.
 
+A series is known at an origin in one of two ways. At an origin on or after the date of the earliest vintage
+in the archive of the series, it is read as it stood on the origin: the values current on that day, without
+the observations first published later. At an origin before that date, the latest, revised values are used,
+cut off by the publication lag of the series: only the observations of periods that begin no later than the
+month of the origin less that lag, which is a number of months set for each series in the registry of the
+application. This second way is not real time: revisions made after the origin are in the values. The stress
+index has no archive and is always read the second way. GDP and the two credit ratios are read the first way
+wherever their archives reach. Each forecast records which way its GDP and its two credit ratios were read.
+
 The three models named above are pooled quantile regressions with country fixed effects, fitted on the same
 rows: at each origin, the training rows on which every predictor of every model is present.
 
 - `stress`: the country's own growth over the last 4 quarters and over the last quarter, and its financial
-  stress index, averaged over the quarter.
+  stress index, averaged over the quarter. The index is the country-level index of financial stress of the
+  European Central Bank (CLIFS), which is monthly.
 - `bank_credit`: the `stress` model plus the 8-quarter change in bank credit to the private non-financial
   sector, % of GDP, in points.
 - `total_credit`: the `stress` model plus the same change for credit from all lenders.
+
+Both credit ratios are from the credit statistics of the Bank for International Settlements (BIS): credit to
+the private non-financial sector, % of GDP, quarterly, from domestic banks for `bank_credit` and from all
+sectors for `total_credit`.
 
 ## Sample
 
@@ -62,6 +76,11 @@ rows: at each origin, the training rows on which every predictor of every model 
   origin the loss of the model and the loss of the benchmark are averaged across the countries for which both
   have a forecast and the outcome is known. A comparison is scored on that one series of pairs per origin:
   countries are not counted as separate observations.
+- **Origins counted.** The origins of a comparison in a sample are those with at least one country for which
+  both have a forecast and the outcome is known. An origin whose outcome is not known yet for any country is
+  not one of them, though forecasts were made at it: such are the last h origins or so of the data. Only
+  these are counted: in the skill, the test, the number of windows, the limit of 30 origins and the
+  simulation. Wherever this file gives a number of origins below, it is this number.
 - **Skill.** One minus the ratio of the model's mean loss over the origins to the benchmark's.
 - **Test.** The Diebold-Mariano test on the series of the model's loss less the benchmark's: Newey-West
   variance with Bartlett weights and lag h - 1 for a horizon of h quarters, the Harvey-Leybourne-Newbold
@@ -88,7 +107,7 @@ The test above is known to reject too often when windows overlap. So, for each o
 first simulated with no true difference between the two forecasters, at the dimensions of that comparison in
 the full sample:
 
-- the number of origins;
+- the number of origins, counted as above;
 - the horizon h;
 - the number of countries: the median, across those origins, of the number of countries in the average,
   rounded down.

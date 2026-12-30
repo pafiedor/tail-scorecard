@@ -68,8 +68,10 @@ def origin_losses(forecasts: pd.DataFrame, model: str, benchmark: str, quantile:
     """The mean pinball loss of `model` and of `benchmark` at each origin, and the number of countries in it.
 
     `forecasts` are forecasts with outcomes of one horizon. At an origin the mean is over the countries for which
-    both have a forecast of `quantile` and the outcome is known; an origin with no such country has no row. The
-    index is `origin`, in order; the columns are `model`, `benchmark` and `n_countries`.
+    both have a forecast of `quantile` and the outcome is known; an origin with no such country has no row, so
+    an origin whose outcome is not known yet is not counted by anything that follows: skill, the test, the
+    windows, the limit of 30 origins or the simulation. The index is `origin`, in order; the columns are `model`,
+    `benchmark` and `n_countries`.
     """
     rows = forecasts[np.isclose(forecasts["quantile"], quantile)]
     if "horizon" in rows and rows["horizon"].nunique() > 1:

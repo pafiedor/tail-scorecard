@@ -33,6 +33,14 @@ def known_at(vintages: pd.DataFrame, origin: pd.Timestamp, pub_lag_months: int) 
     if origin >= vintages["realtime_start"].min():
         current = (vintages["realtime_start"] <= origin) & (vintages["realtime_end"] >= origin)
         return _by_obs_date(vintages[current]), "vintage"
-    cutoff = (origin.to_period("M") - pub_lag_months).to_timestamp()
+    return lagged(vintages, origin, pub_lag_months), "lagged"
+
+
+def lagged(vintages: pd.DataFrame, origin: pd.Timestamp, pub_lag_months: int) -> pd.Series:
+    """The latest values, restricted to observations dated no later than `origin`'s month minus `pub_lag_months`.
+
+    Whatever the vintages cover: for a series with no archive, whose one vintage is the day it was fetched.
+    """
+    cutoff = (pd.Timestamp(origin).to_period("M") - pub_lag_months).to_timestamp()
     values = latest(vintages)
-    return values[values.index <= cutoff], "lagged"
+    return values[values.index <= cutoff]

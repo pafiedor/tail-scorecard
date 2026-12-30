@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pandas as pd
 
-from tail_scorecard.realtime import known_at, latest
+from tail_scorecard.realtime import known_at, lagged, latest
 
 OPEN_END = pd.Timestamp("2262-01-01")
 T = pd.Timestamp
@@ -128,3 +128,9 @@ def test_never_returns_anything_published_after_the_origin():
         published = frame.loc[frame["realtime_start"] <= origin, "obs_date"].unique()
         assert set(series.index) == set(published)
     assert checked > 0
+
+
+def test_lagged_is_the_latest_values_with_the_lag_whatever_the_vintages_cover():
+    series = lagged(example(), T("2020-03-31"), 2)  # an origin the vintages cover: `known_at` would read them
+    assert as_dict(series) == {"2019-04": 97.0, "2019-05": 98.0, "2019-06": 99.0, "2020-01": 101.0}
+    pd.testing.assert_series_equal(lagged(example(), T("2019-06-30"), 1), known_at(example(), T("2019-06-30"), 1)[0])
