@@ -329,6 +329,44 @@ def test_the_reduced_samples_leave_out_the_windows_that_touch_an_episode(scored)
     assert (card["n_countries"] == 12).all()
 
 
+def test_the_window_is_counted_from_the_base_quarter_not_from_the_origin():
+    # Origin 31 March 2019, 4 quarters ahead. With GDP known to 2018Q4 the window is 2019Q1 to 2019Q4 and does
+    # not touch 2020Q1; counted from the origin's quarter it would be 2019Q2 to 2020Q1 and would.
+    rows = pd.DataFrame(
+        {
+            "origin": [pd.Timestamp("2019-03-31")] * 2,
+            "base_quarter": [pd.Timestamp("2018-10-01"), pd.Timestamp("2019-01-01")],
+            "outcome_quarter": [pd.Timestamp("2019-10-01"), pd.Timestamp("2020-01-01")],
+        }
+    )
+    assert scoring._in_sample(rows, "ex_2020_21").tolist() == [True, False]
+    assert scoring._in_sample(rows, "ex_2008_13").tolist() == [True, True]
+    assert scoring._in_sample(rows, "full").tolist() == [True, True]
+
+
+def test_forecasts_are_left_out_country_by_country_before_the_average_is_taken():
+    # Two countries; the GDP of c02 is known a quarter later, so its base quarter is a quarter earlier at every
+    # origin. The windows of c01 touch 2020Q1 to 2021Q4 at the origins of 2019Q2 to 2021Q4, those of c02 at
+    # 2019Q3 to 2022Q1: at 2019Q2 only c02 is kept, at 2022Q1 only c01, and the ten origins between have no one.
+    f = synthetic_forecasts(countries=2, origins=100, horizons=(4,))
+    behind = f["country"] == "c02"
+    for column in ("base_quarter", "outcome_quarter"):
+        f.loc[behind, column] = f.loc[behind, column] - pd.DateOffset(months=3)
+    card, _ = scorecard(f)
+    counts = card.groupby("sample")["n_origins"].unique().apply(list).to_dict()
+    assert counts["full"] == [100] and counts["ex_2020_21"] == [90]
+
+    kept = f[scoring._in_sample(f, "ex_2020_21")]
+    losses = origin_losses(kept, "total_credit", "stress", 0.10)
+    quarters = pd.PeriodIndex(losses.index, freq="Q").astype(str)
+    n_countries = dict(zip(quarters, losses["n_countries"], strict=True))
+    assert (n_countries["2019Q1"], n_countries["2019Q2"], n_countries["2022Q1"], n_countries["2022Q2"]) == (2, 1, 1, 2)
+    assert "2019Q3" not in n_countries and "2021Q4" not in n_countries
+    one = f[(f["origin"] == pd.Timestamp("2019-06-30")) & (f["country"] == "c02")]
+    alone = origin_losses(one, "total_credit", "stress", 0.10)
+    pd.testing.assert_frame_equal(losses.loc[[pd.Timestamp("2019-06-30")]], alone)
+
+
 def test_a_model_that_is_clearly_better_is_labelled_as_beating(scored):
     card, _ = scored
     labels = card[card["label"].notna()].set_index(["horizon", "model", "benchmark"])["label"]

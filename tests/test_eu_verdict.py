@@ -84,9 +84,10 @@ def test_the_rules_file_names_what_the_code_uses():
 
 def test_the_rules_file_says_what_is_forecast_and_what_the_three_models_are():
     rules = RULES.read_text(encoding="utf-8")
-    labelled, forecast, rest = rules.split("\n## ")[1:4]
+    labelled, forecast, sample, rest = rules.split("\n## ")[1:5]
     assert labelled.startswith("What is labelled\n")
     assert forecast.startswith("What is forecast, and by which models\n")
+    assert sample.startswith("Sample\n")
     assert rest.startswith("Scoring\n")
     flat = " ".join(forecast.split())
     assert "average annualised growth of real GDP over the next h quarters" in flat
@@ -108,3 +109,43 @@ def test_the_rules_file_says_what_is_forecast_and_what_the_three_models_are():
     assert f"the {features.CREDIT_CHANGE_QUARTERS}-quarter change in bank credit" in lines["bank_credit"][0]
     assert {model for pair in scoring.LABELLED for model in pair} == set(lines)
     assert max(len(line) for line in rules.splitlines()) < 120
+
+
+def test_the_rules_file_says_where_a_forecast_starts_and_where_it_ends():
+    rules = RULES.read_text(encoding="utf-8")
+    sections = {part.split("\n", 1)[0]: " ".join(part.split()) for part in rules.split("\n## ")[1:]}
+    forecast, scored = sections["What is forecast, and by which models"], sections["Scoring"]
+    assert "The base quarter of a country at an origin is the last quarter of its GDP known at the origin" in forecast
+    assert "it can differ between countries at one origin" in forecast
+    assert "The outcome quarter is h quarters after the base quarter" in forecast
+    assert "counted from the base quarter, not from the origin" in forecast
+    assert "400/h times the log change of real GDP from the base quarter to the outcome quarter" in forecast
+    # the window of the samples is counted from the same quarter, and forecasts are left out one by one
+    assert "The window of a forecast is the quarters after its base quarter up to and including its outcome" in scored
+    assert "the origin 31 March 2019" in scored and "known to 2018Q4" in scored
+    assert "has the window 2019Q1 to 2019Q4" in scored
+    assert "country by country, before the average across countries is taken" in scored
+
+
+def test_the_rules_file_states_the_sample():
+    rules = RULES.read_text(encoding="utf-8")
+    sections = {part.split("\n", 1)[0]: " ".join(part.split()) for part in rules.split("\n## ")[1:]}
+    sample = sections["Sample"]
+    assert "The member states of the European Union and the United Kingdom for which all four inputs exist" in sample
+    assert "real GDP, bank credit, total credit and the financial stress index" in sample
+    assert backtest.ROLES == ("gdp", "bank", "total", "stress")
+    assert "Ireland and Luxembourg are left out by rule" in sample
+    assert "Origins are quarter ends" in sample
+    first = f"at least {backtest.MIN_COUNTRIES} countries each have {backtest.MIN_ROWS} training rows"
+    assert f"For each horizon, the first origin is the first quarter end at which {first}" in sample
+    assert (backtest.MIN_COUNTRIES, backtest.MIN_ROWS) == (10, 60)
+    assert "every later quarter end is an origin of that horizon" in sample
+    assert "every predictor of every model is present, and so is the growth of GDP over the h quarters" in sample
+    forecast_when = (
+        f"A country is forecast at an origin only when it has {backtest.MIN_ROWS} training rows there and every "
+        "predictor of every model is known for its base quarter"
+    )
+    assert forecast_when in sample
+    assert f"carried forward at most {features.MAX_CARRY_QUARTERS} quarters" in sample
+    assert f"A country with fewer than {backtest.MIN_ROWS} training rows at an origin is not in the rows" in sample
+    assert features.FEATURE_COLUMNS == ["growth4", "growth1", "stress", "bank8", "total8"]

@@ -206,6 +206,26 @@ def test_first_origin_waits_for_ten_countries_with_sixty_rows(cache, registry, r
     assert nine.empty and notes.empty
 
 
+def test_a_horizon_that_has_started_goes_on_with_fewer_than_ten_countries(cache, registry, monkeypatch):
+    """The ten countries decide the first origin only: once a horizon has started, every later origin is one."""
+    gone = "c01"
+    same_rows = backtest.same_rows
+
+    def losing_one_after_the_first_origin(training, min_rows):
+        panel = same_rows(training, min_rows)
+        # at the first origin the last training row of horizon 4 is the one 4 quarters before FIRST_BASE
+        if not panel.empty and panel.index.max() > FIRST_BASE - pd.DateOffset(months=12):
+            return panel[panel["country"] != gone]
+        return panel
+
+    monkeypatch.setattr(backtest, "same_rows", losing_one_after_the_first_origin)
+    second = quarter_end(FIRST_ORIGIN, 1)
+    forecasts, _ = run_backtest(cache, registry, last_origin=second)  # the main panel: exactly ten countries
+    assert sorted(rows_at(forecasts, FIRST_ORIGIN)["country"].unique()) == MAIN
+    assert sorted(rows_at(forecasts, second)["country"].unique()) == [country for country in MAIN if country != gone]
+    assert set(forecasts["horizon"]) == {4}
+
+
 def test_a_late_country_has_no_forecast_before_sixty_rows_and_breaks_nothing(run, late_run):
     forecasts, notes = late_run
     joins = quarter_end(FIRST_ORIGIN, 1)

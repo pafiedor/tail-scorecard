@@ -19,9 +19,14 @@ Ireland and Luxembourg.
 
 ## What is forecast, and by which models
 
-For each country, the forecast is of the average annualised growth of real GDP over the next h quarters:
-400/h times the log change of real GDP over those quarters. h is 4 and 12. The outcome is measured in the
-latest vintage of GDP.
+For each country, the forecast is of the average annualised growth of real GDP over the next h quarters.
+h is 4 and 12.
+
+The h quarters are counted from the base quarter, not from the origin. The base quarter of a country at an
+origin is the last quarter of its GDP known at the origin; it can differ between countries at one origin. The
+outcome quarter is h quarters after the base quarter. The forecast, and the outcome it is scored against, is
+400/h times the log change of real GDP from the base quarter to the outcome quarter. The outcome is measured
+in the latest vintage of GDP.
 
 The three models named above are pooled quantile regressions with country fixed effects, fitted on the same
 rows: at each origin, the training rows on which every predictor of every model is present.
@@ -31,6 +36,25 @@ rows: at each origin, the training rows on which every predictor of every model 
 - `bank_credit`: the `stress` model plus the 8-quarter change in bank credit to the private non-financial
   sector, % of GDP, in points.
 - `total_credit`: the `stress` model plus the same change for credit from all lenders.
+
+## Sample
+
+- **Countries.** The member states of the European Union and the United Kingdom for which all four inputs
+  exist: real GDP, bank credit, total credit and the financial stress index. Which countries have them is
+  settled by the check of the series, before the backtest. Ireland and Luxembourg are left out by rule: their
+  GDP and their credit ratios are dominated by multinational and financial-centre activity.
+- **Training rows.** A training row of a country at an origin, for a horizon of h quarters, is a quarter for
+  which, in the data known at the origin, every predictor of every model is present, and so is the growth of
+  GDP over the h quarters that follow it.
+- **Origins.** Origins are quarter ends. For each horizon, the first origin is the first quarter end at which
+  at least 10 countries each have 60 training rows. From then on every later quarter end is an origin of that
+  horizon, up to the last one the data cover. The two horizons do not start at the same origin.
+- **Countries forecast at an origin.** A country is forecast at an origin only when it has 60 training rows
+  there and every predictor of every model is known for its base quarter. This holds for every model alike,
+  whichever predictors the model uses. The stress index and the two credit changes are carried forward at
+  most 2 quarters; growth is not carried. A country with fewer than 60 training rows at an origin is not in
+  the rows the models are fitted on either; a country with 60 that lacks a predictor for its base quarter
+  stays in them.
 
 ## Scoring
 
@@ -45,12 +69,18 @@ rows: at each origin, the training rows on which every predictor of every model 
   statistic favours the model. The p-value is one-sided, and a small one favours the model. With fewer than 30
   origins there is no p-value.
 - **Windows.** The window of a forecast is the quarters after its base quarter up to and including its outcome
-  quarter. The number of windows reported is the number of origins divided by h, rounded down: the windows
+  quarter: h quarters, counted from the base quarter and not from the origin. At 4 quarters, a forecast made
+  at the origin 31 March 2019 for a country whose GDP is then known to 2018Q4 has the window 2019Q1 to 2019Q4.
+  The number of windows reported is the number of origins divided by h, rounded down: the windows
   that do not overlap, not origins times countries.
 - **Samples.** Three:
   - `full`: every forecast;
   - `ex_2020_21`: without the forecasts whose window touches 2020Q1 to 2021Q4, both quarters included;
   - `ex_2008_13`: without the forecasts whose window touches 2008Q1 to 2013Q4, both quarters included.
+
+  A forecast is left out on its own window, country by country, before the average across countries is taken.
+  At one origin some countries can be left out and others kept: the origin then stays in the sample, with the
+  average over the countries kept. An origin at which no country is kept is not in the sample.
 
 ## The size of the test is measured before the test is used
 
