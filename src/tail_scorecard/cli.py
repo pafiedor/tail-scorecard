@@ -35,7 +35,8 @@ def _parser(application: Application = APPLICATIONS[DEFAULT_APP]) -> argparse.Ar
         metavar="DIR",
         help=f"the results (default: {application.results})",
     )
-    parser = argparse.ArgumentParser(prog="tail-scorecard", description=__doc__)
+    # No shortened --app: this parser and the one in _application must read the same application.
+    parser = argparse.ArgumentParser(prog="tail-scorecard", description=__doc__, allow_abbrev=False)
     _add_app(parser)
     commands = parser.add_subparsers(dest="command", required=True)
     for name in application.commands:
@@ -54,10 +55,9 @@ def _application(argv: list[str] | None) -> Application:
 
 def main(argv=None) -> int:
     """Run one command; return 0, or 1 when a series fails its check, or 2 when the command could not run."""
-    application = _application(argv)
-    args = _parser(application).parse_args(argv)
+    args = _parser(_application(argv)).parse_args(argv)
     try:
-        return application.commands[args.command](args)
+        return APPLICATIONS[args.app].commands[args.command](args)
     except (SourceError, UsageError) as error:
         print(f"tail-scorecard: {error}", file=sys.stderr)
         return 2

@@ -1,3 +1,4 @@
+import dataclasses
 import subprocess
 from pathlib import Path
 
@@ -596,3 +597,51 @@ def test_the_guard_takes_the_rules_file(repo):
     cli.require_reading_rules(RULES)
     with pytest.raises(cli.UsageError, match=other):
         cli.require_reading_rules(other)
+
+
+@pytest.fixture
+def two_applications(monkeypatch, tmp_path):
+    """A second application beside us-costs; every command of either one records the application that ran."""
+    ran = []
+
+    def recorder(name):
+        return lambda args: ran.append((name, args.app, args.data)) or 0
+
+    first = apps.APPLICATIONS["us-costs"]
+    monkeypatch.setattr(commands, "COMMANDS", {name: recorder("us-costs") for name in first.commands})
+    monkeypatch.setitem(apps.APPLICATIONS, "us-costs", dataclasses.replace(first, commands=commands.COMMANDS))
+    second = apps.Application(
+        name="second",
+        rules="docs/SECOND-RULES.md",
+        data=tmp_path / "second-data",
+        results=tmp_path / "second-results",
+        commands={"fetch": recorder("second")},
+        help={"fetch": "fetch"},
+        all_steps=("fetch",),
+    )
+    monkeypatch.setitem(apps.APPLICATIONS, "second", second)
+    return ran, second
+
+
+def test_the_named_application_is_the_one_that_runs(two_applications):
+    ran, second = two_applications
+    assert main(["--app", "second", "fetch"]) == 0
+    assert main(["--app=second", "fetch"]) == 0
+    assert main(["fetch"]) == 0
+    named = ("second", "second", second.data)
+    assert ran == [named, named, ("us-costs", "us-costs", Path("data"))]
+
+
+@pytest.mark.parametrize("flag", [["--ap", "second"], ["--a=second"], ["--ap=second"], ["--a", "second"]])
+def test_a_shortened_app_flag_is_refused_and_nothing_runs(two_applications, capsys, flag):
+    ran, _ = two_applications
+    with pytest.raises(SystemExit) as stopped:
+        main([*flag, "fetch"])
+    assert stopped.value.code == 2
+    assert ran == []
+    assert capsys.readouterr().err.startswith("usage: tail-scorecard")
+
+
+def test_options_after_the_command_can_still_be_shortened():
+    args = cli._parser().parse_args(["score", "--dat", "elsewhere", "--res", "there"])
+    assert args.data == Path("elsewhere") and args.results == Path("there")
