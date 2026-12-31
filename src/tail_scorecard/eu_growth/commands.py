@@ -135,13 +135,14 @@ def _same_directory(given: Path, other: Path) -> bool:
 
 
 def _own_directories(args) -> None:
-    """Refuse the cache or the results of the first application as a directory of this one."""
-    for given, (what, first) in zip((args.data, args.results), FIRST_APPLICATION_DIRECTORIES.items(), strict=True):
-        if _same_directory(Path(given), first):
-            raise UsageError(
-                f"{given} holds the {what} of {FIRST_APPLICATION}; eu-growth keeps its own "
-                f"(by default {DATA} and {RESULTS})"
-            )
+    """Refuse the cache or the results of the first application as either directory of this one."""
+    for given in (args.data, args.results):
+        for what, first in FIRST_APPLICATION_DIRECTORIES.items():
+            if _same_directory(Path(given), first):
+                raise UsageError(
+                    f"{given} holds the {what} of {FIRST_APPLICATION}; eu-growth keeps its own "
+                    f"(by default {DATA} and {RESULTS})"
+                )
 
 
 def read_registry() -> pd.DataFrame:
@@ -449,8 +450,8 @@ COMMANDS = {
 HELP = {
     "find-series": "search FRED and the ECB for each country's series and list the candidates",
     "check-series": "compare each series of the registry with what its source says of it",
-    "fetch": "fetch every vintage of every series into the data directory",
-    "backtest": "run the real-time backtest of the country panel on the cached series",
+    "fetch": "fetch every series into the data directory, with its vintages where the source keeps them",
+    "backtest": "run the walk-forward backtest of the country panel on the cached series",
     "score": "score the forecasts into the scorecard, with the measured size of the test",
     "report": "write the charts and the README's result for this application",
 }

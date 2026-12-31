@@ -349,14 +349,16 @@ Windows are those that do not overlap: the origins scored, divided by the horizo
 <!-- eu-growth:end -->
 
 None of the six comparisons earns "beats". Over the full sample the credit models score within a few hundredths of
-the stress model at both horizons, and total credit scores no better than bank credit. Without 2020-21 bank credit
-improves on stress at 4 quarters by 0.05, with a statistic of -2.20 against a critical value of -1.58, but the
-rules ask for the full sample first, and there the statistic is -0.50. The test rejected too often in the
-simulation the rules prescribe (15% where 10% is meant), so the simulated critical value was used for every label,
-as [results/eu_growth/test_size.csv](results/eu_growth/test_size.csv) shows. At 12 quarters there are 9 windows
-that do not overlap, which is little to test on.
+the stress model at both horizons, and total credit scores no better than bank credit. The two reduced samples pull
+in opposite directions. Without 2020-21 the credit models do better against stress (bank credit by 0.05 at 4
+quarters, with a statistic of -2.20); without 2008-13 both do no better than stress at either horizon (skill
+between -0.01 and -0.10). The rules test the full sample only, and there the statistic of bank credit against
+stress at 4 quarters is -0.50 against a critical value of -1.58. The test rejected too often in the simulation the
+rules prescribe (15% where 10% is meant), so the simulated critical value was used for every label, as
+[results/eu_growth/test_size.csv](results/eu_growth/test_size.csv) shows. At 12 quarters there are 9 windows that
+do not overlap, which is little to test on.
 
-The full scorecard, with every quantile, model pair and sample, is
+The full scorecard, with every quantile and sample and each model against the three benchmarks, is
 [results/eu_growth/scorecard.csv](results/eu_growth/scorecard.csv);
 [by_country.csv](results/eu_growth/by_country.csv) has the scores country by country, without labels, and
 [scorecard_all_countries.csv](results/eu_growth/scorecard_all_countries.csv) repeats the scorecard with Ireland and
@@ -409,7 +411,7 @@ series need the FRED key.
 tail-scorecard --app eu-growth check-series   # compare each series with the registry
 tail-scorecard --app eu-growth fetch
 tail-scorecard --app eu-growth backtest       # refuses unless docs/READING-RULES-eu-growth.md is committed
-tail-scorecard --app eu-growth score          # scorecard.csv, test_size.csv, by_country.csv
+tail-scorecard --app eu-growth score          # the scorecards, test_size.csv, by_country.csv
 tail-scorecard --app eu-growth report         # the charts, and its result block of this README
 ```
 
@@ -455,8 +457,8 @@ the properties of it found so far that a reader should have. In short:
   origin for each horizon.
 - Its GDP was moved from FRED to the OECD before any backtest, for the history. The cost is that GDP has no
   vintages.
-- Three checks of that GDP series are recorded: against the national-currency series, large quarterly changes, and
-  the publication lag.
+- Four checks of that GDP series are recorded: against the national-currency series, large quarterly changes,
+  Germany before 1991, and the publication lag.
 - A series whose source has no archive is read with its lag at every origin.
 
 ## What is not included
@@ -471,6 +473,8 @@ the properties of it found so far that a reader should have. In short:
 
 ## Licence and citation
 
-Code: MIT (see [LICENSE](LICENSE)). Results in `results/`: CC BY 4.0.
+Code: MIT (see [LICENSE](LICENSE)). Results in `results/`: CC BY 4.0. The chart
+`results/eu_growth/credit_measures.png` is drawn from credit series of the Bank for International Settlements,
+taken from FRED; the series themselves are not in the repository.
 
 To cite: Paweł Fiedor, *tail-scorecard*, version 0.1.0, 2026. https://github.com/pafiedor/tail-scorecard

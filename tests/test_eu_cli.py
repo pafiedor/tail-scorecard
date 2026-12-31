@@ -703,7 +703,10 @@ def test_fetch_writes_only_under_the_cache_of_this_application(first_application
 
 
 @pytest.mark.parametrize("command", ["fetch", "backtest", "find-series", "check-series", "score", "report"])
-@pytest.mark.parametrize("where", [["--data", "data"], ["--data", "./data/"], ["--results", "results"]])
+@pytest.mark.parametrize(
+    "where",
+    [["--data", "data"], ["--data", "./data/"], ["--results", "results"], ["--data", "results"], ["--results", "data"]],
+)
 def test_no_command_takes_a_directory_of_the_first_application(
     first_application_cache, repo, monkeypatch, registry, capsys, command, where
 ):

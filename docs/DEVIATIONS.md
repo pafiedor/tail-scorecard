@@ -304,14 +304,14 @@ With this source Ireland has a current GDP series again, and it is in the regist
 Luxembourg; the reading rules leave both out of the main panel. The United Kingdom takes its GDP from the same
 source as the others.
 
-## 2026-12-31: three checks of the OECD GDP series, made before the registry was committed
+## 2026-12-31: four checks of the OECD GDP series, made before the registry was committed
 
-Made on 2026-12-31 on the 18 countries of the registry, from two downloads: the series above, and the national-
-currency series of the same accounts (`DSD_NAMAIN1@DF_QNA_EXPENDITURE_NATIO_CURR`, key
+Made on 2026-12-31 on the 18 countries of the registry, from two downloads: the series above, and the
+national-currency series of the same accounts (`DSD_NAMAIN1@DF_QNA_EXPENDITURE_NATIO_CURR`, key
 `Q.Y.<country>.S1.S1.B1GQ._Z._Z._Z.XDC.L.N.T0102`). All 18 series run to 2026Q3 with no quarter missing.
 
 **Growth against the national-currency series.** Quarterly growth (100 times the change of the logarithm) was
-compared wherever both series have it. The national- currency series start later: 1955 for the United Kingdom, 1980
+compared wherever both series have it. The national-currency series start later: 1955 for the United Kingdom, 1980
 for France, 1990 for Finland, 1991 for Germany and Denmark, 1993 for Sweden, 1995 or 1996 for the rest. From 1996Q2
 the two agree for every country, to 0.002 of a percentage point or better. Before that they differ in three
 countries:
@@ -332,7 +332,7 @@ this check: the dollar series is used as it is.
 **Large quarterly changes.** Quarters outside 2020 in which GDP changed by more than 5 per cent on the previous quarter:
 
 - Greece, 16 quarters: 1972Q1, 1972Q4, 1974Q2 to 1975Q1, 1976Q4, 1977Q4, 1978Q4 (+9.6), 1979Q3, 1980Q3, 1986Q1,
-  1987Q4, 1990Q3 (-6.9), 1990Q4 (+10.4), 2009Q1. All but the last are in the quarters the OECD estimated.
+  1987Q4, 1990Q3 (-6.8), 1990Q4 (+10.4), 2009Q1. All but the last are in the quarters the OECD estimated.
 - Ireland, 16 quarters between 1995Q1 and 2026Q3, among them 2015Q1 (+24.7), 2016Q4 (+10.8), 2021Q1 (+11.2), 2026Q1
   (-7.7) and 2026Q2 (+10.7). Ireland is not in the main panel.
 - France 1968Q2 (-7.6) and 1968Q3 (+11.4); the Netherlands 1963Q1 (-6.3), 1963Q2 (+8.9) and 1979Q2; Spain 1963Q1
@@ -389,16 +389,16 @@ against it on that day.
 
 Ten countries of the application have no series in the registry because FRED carries no BIS credit series for them:
 Bulgaria, Croatia, Cyprus, Estonia, Latvia, Lithuania, Malta, Romania, Slovakia and Slovenia. `find-series`
-searches FRED with one phrase for each role and keeps ten results; for bank credit that phrase returned the total-
-credit series, so the bank series were found with further searches through `tail_scorecard.sources.fred_search` and
-the codes were then confirmed by `check-series`. No code was written from a pattern alone. The ECB's stress index
-was confirmed for all 28 countries by a live request; the documentation of the ECB's data service could not be
-reached on 2026-12-30.
+searches FRED with one phrase for each role and keeps ten results; for bank credit that phrase returned the
+total-credit series, so the bank series were found with further searches through
+`tail_scorecard.sources.fred_search` and the codes were then confirmed by `check-series`. No code was written from
+a pattern alone. The ECB's stress index was confirmed for all 28 countries by a live request; the documentation of
+the ECB's data service could not be reached on 2026-12-30.
 
 ## 2026-12-31: the rules of the second application were public before its backtest
 
-`docs/READING-RULES-eu-growth.md` was last changed in commit `60ce287` (2026-12-30) and pushed to the branch `eu-
-growth` of the public repository the same day. On 2026-12-31, before any backtest of the application on real data,
+`docs/READING-RULES-eu-growth.md` was last changed in commit `60ce287` (2026-12-30) and pushed to the branch
+`eu-growth` of the public repository the same day. On 2026-12-31, before any backtest of the application on real data,
 the file on GitHub was compared with the local one and is the same (git blob `01ef513a`). It is not edited after
 that.
 
