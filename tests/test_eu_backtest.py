@@ -496,15 +496,69 @@ def test_an_outcome_not_yet_published_is_missing(cache, registry):
     assert np.isfinite(scored["outcome"].iloc[0]) and np.isnan(scored["outcome"].iloc[1])
 
 
+def from_the_oecd(cache, registry, fetched):
+    """The panel with every country's GDP from the OECD: the latest values, one vintage dated the day fetched."""
+    gdp = registry["role"] == "gdp"
+    one_vintage = {key: single_vintage(cache[key]).assign(realtime_start=fetched) for key in registry.loc[gdp, "key"]}
+    return {**cache, **one_vintage}, registry.assign(source=registry["source"].mask(gdp, "oecd"))
+
+
+@pytest.mark.parametrize("days_before_the_last_origin", [0, 100])
+def test_gdp_from_the_oecd_is_read_with_its_lag_at_every_origin(cache, registry, days_before_the_last_origin):
+    """The OECD has no archive. An origin on or after the day of the fetch does not read GDP as a vintage."""
+    last = quarter_end(FIRST_ORIGIN, 2)
+    fetched = last - pd.DateOffset(days=days_before_the_last_origin)
+    fetched_later, oecd = from_the_oecd(cache, registry, AFTER_EVERYTHING)
+    expected, _ = run_backtest(fetched_later, oecd, last_origin=last)
+    forecasts, notes = run_backtest(from_the_oecd(cache, registry, fetched)[0], oecd, last_origin=last)
+    assert notes.empty and set(forecasts["origin"]) == {quarter_end(FIRST_ORIGIN, i) for i in range(3)}
+    assert set(forecasts["gdp_mode"]) == {"lagged"}
+    assert set(of(forecasts, country="c01")["credit_mode"]) == {"vintage"}
+    behind = forecasts["origin"].dt.to_period("Q").astype("int64") - forecasts["base_quarter"].dt.to_period("Q").astype(
+        "int64"
+    )
+    assert (behind == 1).all()  # four months before the last month of a quarter is in the quarter before
+    pd.testing.assert_frame_equal(forecasts, expected)
+
+
+@pytest.mark.parametrize(
+    ("role", "source", "gdp_mode", "credit_mode"),
+    [
+        ("gdp", "fred", "vintage", "vintage"),
+        ("gdp", "oecd", "lagged", "vintage"),
+        ("gdp", "ecb", "lagged", "vintage"),
+        ("bank", "ecb", "vintage", "lagged"),
+        ("total", "oecd", "vintage", "lagged"),
+    ],
+)
+def test_the_source_and_not_the_role_decides_how_a_series_is_read(cache, registry, role, source, gdp_mode, credit_mode):
+    keys = {name: f"{name}_c01" for name in backtest.ROLES}
+    series = registry.set_index("key")
+    series.loc[keys[role], "source"] = source
+    inputs = backtest._country_inputs(keys, cache, series, FIRST_ORIGIN)
+    assert (inputs.gdp_mode, inputs.credit_mode) == (gdp_mode, credit_mode)
+
+
+def test_the_last_origin_of_gdp_with_one_vintage_is_the_last_quarter_end_by_the_day_it_was_fetched(cache):
+    def last_origin(fetched):
+        return backtest._origins([single_vintage(cache["gdp_c01"]).assign(realtime_start=T(fetched))], None)[-1]
+
+    assert last_origin("2026-12-30") == T("2026-09-30")
+    assert last_origin("2026-12-31") == T("2026-12-31")
+    assert last_origin("2027-01-01") == T("2026-12-31")
+
+
 def test_stress_is_read_with_its_publication_lag_even_at_an_origin_its_one_vintage_covers(cache, registry):
     """The stress index has no archive. Fetched on or before an origin, it is still not read as a vintage."""
     keys = {role: f"{role}_c01" for role in backtest.ROLES}
-    lags = registry.set_index("key")["pub_lag_months"].copy()
-    lags[keys["stress"]] = 6  # so that the lag, not GDP, decides the last quarter of stress that is known
+    series = registry.set_index("key")
+    series.loc[keys["stress"], "pub_lag_months"] = (
+        6  # so that the lag, not GDP, decides the last quarter of stress that is known
+    )
     fetched_on_the_origin = dict(cache)
     fetched_on_the_origin[keys["stress"]] = cache[keys["stress"]].assign(realtime_start=FIRST_ORIGIN)
-    later = backtest._country_inputs(keys, cache, lags, FIRST_ORIGIN)
-    earlier = backtest._country_inputs(keys, fetched_on_the_origin, lags, FIRST_ORIGIN)
+    later = backtest._country_inputs(keys, cache, series, FIRST_ORIGIN)
+    earlier = backtest._country_inputs(keys, fetched_on_the_origin, series, FIRST_ORIGIN)
     pd.testing.assert_frame_equal(earlier.feats, later.feats)
     # the quarter of the base is past the lag: its stress is the value carried from the quarter before
     stress = earlier.feats["stress"]

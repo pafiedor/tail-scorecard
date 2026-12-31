@@ -8,7 +8,7 @@ keyed as `make_registry` names them. All releases are on the 15th.
   rebased: on that date every quarter released before gets its revision, on the new base. So the values current on
   any one date share a base, and levels from before and after that date differ by the factor `REBASING`.
 - Credit ratios, quarterly, released `CREDIT_LAG` months after the quarter's first month and never revised.
-- Stress, monthly, one vintage dated after the sample, so it is always read with the publication lag.
+- Stress, monthly, one vintage dated after the sample, from a source with no archive (`ecb`).
 
 Growth has a downside that widens with the stress index and with the 8-quarter change in total credit.
 """
@@ -57,7 +57,7 @@ def make_registry(countries: int = 12) -> pd.DataFrame:
             "country": country,
             "role": role,
             "panel": "extra" if country in names[-EXTRA_COUNTRIES:] else "main",
-            "source": "synthetic",
+            "source": "ecb" if role == "stress" else "synthetic",
             "frequency": "Monthly" if role == "stress" else "Quarterly",
             "pub_lag_months": lags[role],
         }

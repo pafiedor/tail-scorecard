@@ -583,6 +583,47 @@ def test_check_series_lists_an_ecb_series_that_does_not_exist(tmp_path, monkeypa
     assert "HTTP 404" in table.set_index("key")["result"]["stress_at"]
 
 
+def test_check_series_checks_an_oecd_row_by_the_description_of_one_download(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("FRED_API_KEY", raising=False)  # no row is from FRED, so no key is needed
+    reg = checking_registry(5)
+    reg = reg[reg["role"] == "gdp"].reset_index(drop=True)
+    reg["source"] = "oecd"
+    reg["title_must_contain"] = ["Austria", "Belgium", "Germany", "Spain", "Finland"]
+    reg["units_must_contain"] = "PPP converted;Chain linked volume"
+    use_registry(monkeypatch, reg)
+    recent = f"{pd.Timestamp.today() - pd.DateOffset(months=5):%Y-%m}"
+    asked = []
+
+    def described(code):
+        asked.append(code)
+        if code == "GDP_FI":
+            raise SourceError("OECD series GDP_FI: PRICE_BASE is 'V', not 'LR'")
+        return {
+            "title": "Gross domestic product, "
+            + {"GDP_BE": "Bulgaria", "GDP_DE": "Germany"}.get(code, "Austria, Spain"),
+            "units": "US dollars, PPP converted, " + ("Current prices" if code == "GDP_BE" else "Chain linked volume"),
+            "frequency": "Quarterly",
+            "seasonal_adjustment": "Calendar and seasonally adjusted",
+            "observation_start": "1980-01",
+            "observation_end": "2023-10" if code == "GDP_DE" else recent,
+        }
+
+    monkeypatch.setattr(commands, "oecd_description", described)
+
+    assert main([*APP, "check-series"]) == 1
+
+    assert asked == list(reg["code"])  # one download for each series
+    table = pd.read_csv("results/eu_growth/series_checked.csv", dtype=str, keep_default_na=False).set_index("key")
+    assert table["result"]["gdp_at"] == "ok" and table["result"]["gdp_es"] == "ok"
+    assert table["title"]["gdp_at"] == "Gross domestic product, Austria, Spain"
+    assert table["observation_end"]["gdp_at"] == recent
+    assert "lacks 'Belgium'" in table["result"]["gdp_be"] and "Current prices" in table["result"]["gdp_be"]
+    assert "'2023-10', more than 12 months" in table["result"]["gdp_de"]
+    assert table["result"]["gdp_fi"] == "OECD series GDP_FI: PRICE_BASE is 'V', not 'LR'"
+    assert capsys.readouterr().err == ""
+
+
 def test_check_series_without_a_key_exits_2_with_one_line(tmp_path, monkeypatch, registry, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("FRED_API_KEY", raising=False)

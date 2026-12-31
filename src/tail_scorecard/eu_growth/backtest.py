@@ -1,7 +1,7 @@
 """The walk-forward backtest of the country panel: at each quarter end, forecast from what was known on that day.
 
-At every origin each series of each country is taken as it was known then (`realtime.known_at`; the stress
-index, which has no archive, always as the latest values with its publication lag, `realtime.lagged`), and the
+At every origin each series of each country is taken as it was known then (`realtime.known_at`; a series whose
+source has no archive always as the latest values with its publication lag, `realtime.lagged`), and the
 features and the training rows are rebuilt from those series alone. For each horizon the countries' training
 rows are stacked into the same-rows panel (`features.same_rows`), and the five panel models are fitted on exactly
 that panel; GARCH is fitted on each country's quarterly growth from the first quarter of its rows in the panel.
@@ -25,6 +25,7 @@ MIN_COUNTRIES = 10  # a horizon's first origin is the first with this many count
 MIN_ROWS = 60  # a country with fewer training rows at an origin is not in the panel
 
 ROLES = ("gdp", "bank", "total", "stress")
+NO_ARCHIVE = ("ecb", "oecd")  # this application's sources that give only today's values
 PANELS = ("main", "all")
 
 FORECAST_COLUMNS = [
@@ -86,7 +87,7 @@ def _origins(gdp: list[pd.DataFrame], last_origin: pd.Timestamp | None) -> pd.Da
 
     The first is `MIN_ROWS` quarters and the shortest horizon after the earliest observation of GDP: no country
     has enough rows before. Without `last_origin`, the last one is the last quarter end the archives of GDP
-    cover: the last on or before their newest vintage date.
+    cover: the last on or before their newest vintage date, which without an archive is the day of the fetch.
     """
     first = min(frame["obs_date"].min() for frame in gdp).to_period("Q") + MIN_ROWS - 1 + min(HORIZONS)
     last = max(frame["realtime_start"].max() for frame in gdp) if last_origin is None else last_origin
@@ -95,17 +96,22 @@ def _origins(gdp: list[pd.DataFrame], last_origin: pd.Timestamp | None) -> pd.Da
 
 
 def _country_inputs(
-    keys: dict[str, str], cache: dict[str, pd.DataFrame], lags: pd.Series, origin: pd.Timestamp
+    keys: dict[str, str], cache: dict[str, pd.DataFrame], series: pd.DataFrame, origin: pd.Timestamp
 ) -> CountryInputs | None:
-    """The inputs of one country at `origin`; None when one of its four series has nothing known yet."""
+    """The inputs of one country at `origin`; None when one of its four series has nothing known yet.
+
+    `series` is the registry by key. It gives each series its publication lag and its source; a series from a
+    source with no archive is read with the lag at every origin.
+    """
     known, modes = {}, {}
     for role in ROLES:
-        frame, lag = cache[keys[role]], int(lags[keys[role]])
-        # stress has no archive: its one vintage is the day it was fetched, and it is never read as a vintage
-        series, modes[role] = (
-            (lagged(frame, origin, lag), "lagged") if role == "stress" else known_at(frame, origin, lag)
-        )
-        known[role] = series.dropna()
+        frame, lag = cache[keys[role]], int(series.at[keys[role], "pub_lag_months"])
+        if series.at[keys[role], "source"] in NO_ARCHIVE:
+            # its one vintage is dated the day it was fetched, and it is never read as a vintage
+            values, modes[role] = lagged(frame, origin, lag), "lagged"
+        else:
+            values, modes[role] = known_at(frame, origin, lag)
+        known[role] = values.dropna()
         if known[role].empty:
             return None
     both_credit = modes["bank"] == modes["total"] == "vintage"
@@ -204,15 +210,16 @@ def run_backtest(
     with NaN. `n_rows` is the length of the same-rows panel the five panel
     models were fitted on and, for `garch`, of the growth history it was fitted on. `gdp_mode` and `credit_mode`
     say whether the country's GDP and its two credit series were read from their vintages at that origin
-    (`vintage`) or from the latest values with a publication lag (`lagged`); stress is always lagged.
+    (`vintage`) or from the latest values with a publication lag (`lagged`); a series whose source has no
+    archive (`NO_ARCHIVE`) is always lagged.
     """
     kept, notes = kept_countries(cache, registry, panel)
     rows = []
     if kept:
-        lags = registry.set_index("key")["pub_lag_months"]
+        series = registry.set_index("key")
         started = set()
         for origin in _origins([cache[keys["gdp"]] for keys in kept.values()], last_origin):
-            at = {country: _country_inputs(keys, cache, lags, origin) for country, keys in kept.items()}
+            at = {country: _country_inputs(keys, cache, series, origin) for country, keys in kept.items()}
             at = {country: inputs for country, inputs in at.items() if inputs is not None}
             for horizon in HORIZONS:
                 training = {country: training_rows(inputs.gdp, inputs.feats, horizon) for country, inputs in at.items()}

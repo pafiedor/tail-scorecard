@@ -28,7 +28,15 @@ from tail_scorecard.eu_growth.scoring import (
 )
 from tail_scorecard.guard import UsageError, require_key, require_reading_rules
 from tail_scorecard.registry import check_series, load_registry
-from tail_scorecard.sources import KeyRejected, SourceError, ecb_series, fetch_all, fred_metadata, fred_search
+from tail_scorecard.sources import (
+    KeyRejected,
+    SourceError,
+    ecb_series,
+    fetch_all,
+    fred_metadata,
+    fred_search,
+    oecd_description,
+)
 
 READING_RULES = "docs/READING-RULES-eu-growth.md"
 README = "README.md"
@@ -263,9 +271,11 @@ def _find_series(args) -> int:
 def _check_series(args) -> int:
     """List every series of the registry with what is wrong with it; 1 when any series has a problem.
 
-    A FRED series is compared with its registry row by its metadata. An ECB series has none: it is downloaded,
-    and its row is checked against what the data show, which is that it exists, its frequency and the age of
-    its last value. A rejected FRED key ends the command before anything is written.
+    A FRED series is compared with its registry row by its metadata. An OECD series is downloaded once: every
+    dimension must have the value its code asks for, and the row is compared with the labels of the dimensions
+    and the last period with a value. An ECB series has no metadata: it is downloaded, and its row is checked
+    against what the data show, which is that it exists, its frequency and the age of its last value. A rejected
+    FRED key ends the command before anything is written.
     """
     registry = _series()
     if (registry["source"] == "fred").any():
@@ -277,6 +287,8 @@ def _check_series(args) -> int:
                 metadata = fred_metadata(row["code"])
             elif row["source"] == "ecb":
                 metadata = _described(ecb_series(row["code"]))
+            elif row["source"] == "oecd":
+                metadata = oecd_description(row["code"])
             else:
                 raise SourceError(f"{row['key']}: unknown source {row['source']!r}")
             problems = check_series(row, metadata)

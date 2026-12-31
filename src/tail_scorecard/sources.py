@@ -22,6 +22,7 @@ FRED_OBSERVATIONS_URL = "https://api.stlouisfed.org/fred/series/observations"
 FRED_SEARCH_URL = "https://api.stlouisfed.org/fred/series/search"
 GSCPI_URL = "https://www.newyorkfed.org/medialibrary/research/interactives/gscpi/downloads/gscpi_data.xlsx"
 ECB_DATA_URL = "https://data-api.ecb.europa.eu/service/data"
+OECD_DATA_URL = "https://sdmx.oecd.org/public/rest/data"
 
 KEY_VARIABLE = "FRED_API_KEY"
 USER_AGENT_VARIABLE = "TAIL_SCORECARD_USER_AGENT"
@@ -48,7 +49,24 @@ SEARCH_COLUMNS = [
     "last_updated",
 ]
 DATE_TEXT_FORMATS = ("%Y-%m-%d", "%d-%b-%Y", "%b-%Y", "%Y-%m")
-ECB_PERIOD = re.compile(r"\d{4}-(\d{2}|Q[1-4])")  # a month or a quarter
+PERIOD = re.compile(r"\d{4}-(\d{2}|Q[1-4])")  # a month or a quarter, as the ECB and the OECD write it
+OECD_CODE = re.compile(r"([\w.]+,[\w@.]+)/([^/]+)", re.ASCII)  # <agency>,<dataflow>/<key>
+OECD_KEY_PART = re.compile(r"\w+", re.ASCII)  # one value: not empty, no `+` between several, no `*`
+OECD_DIMENSIONS = [  # the parts of a key, in order
+    "FREQ",
+    "ADJUSTMENT",
+    "REF_AREA",
+    "SECTOR",
+    "COUNTERPART_SECTOR",
+    "TRANSACTION",
+    "INSTR_ASSET",
+    "ACTIVITY",
+    "EXPENDITURE",
+    "UNIT_MEASURE",
+    "PRICE_BASE",
+    "TRANSFORMATION",
+    "TABLE_IDENTIFIER",
+]
 
 
 class SourceError(Exception):
@@ -263,11 +281,39 @@ def gscpi_latest(get=None, sleep=None) -> pd.DataFrame:
     return _gscpi_frame(sheets, fetch_date)
 
 
-def _ecb_date(text: str) -> pd.Timestamp:
+def _period_date(text: str) -> pd.Timestamp:
     """The first day of a month (`2020-01`) or of a quarter (`2020-Q1`)."""
-    if not ECB_PERIOD.fullmatch(text):
+    if not PERIOD.fullmatch(text):
         raise ValueError(f"{text!r} is not a month or a quarter")
     return pd.Period(text).to_timestamp()
+
+
+def _csv_table(response, what: str) -> pd.DataFrame:
+    """The CSV a statistical data service answers with, every cell as text."""
+    try:
+        return pd.read_csv(io.BytesIO(response.content), dtype=str, keep_default_na=False)
+    except ValueError as error:
+        raise SourceError(_scrub(f"{what}: the response could not be read as a series ({error})", None)) from None
+
+
+def _one_vintage(table: pd.DataFrame, fetch_date: pd.Timestamp, what: str) -> pd.DataFrame:
+    """The one series in `table`, by its `TIME_PERIOD` and `OBS_VALUE`, as one vintage dated `fetch_date`."""
+    try:
+        frame = pd.DataFrame(
+            {
+                "obs_date": [_period_date(text) for text in table["TIME_PERIOD"]],
+                "value": [float(text) if text else float("nan") for text in table["OBS_VALUE"]],
+                "realtime_start": fetch_date,
+                "realtime_end": OPEN_END,
+            }
+        )
+    except (KeyError, ValueError) as error:
+        raise SourceError(_scrub(f"{what}: the response could not be read as a series ({error})", None)) from None
+    if frame.empty:
+        raise SourceError(f"{what}: the response holds no observations")
+    if frame["obs_date"].duplicated().any():
+        raise SourceError(f"{what}: the response holds more than one value for a period")
+    return _typed(frame)
 
 
 def ecb_series(key: str, get=None, sleep=None) -> pd.DataFrame:
@@ -281,23 +327,65 @@ def ecb_series(key: str, get=None, sleep=None) -> pd.DataFrame:
         raise SourceError(f"{what}: the key is not of the form <dataflow>.<rest>")
     fetch_date = pd.Timestamp.today().normalize()
     response = _request(f"{ECB_DATA_URL}/{dataflow}/{rest}", {"format": "csvdata"}, get, sleep, what)
+    return _one_vintage(_csv_table(response, what), fetch_date, what)
+
+
+def _oecd_download(code: str, get, sleep) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The table the OECD returns for one series, every cell as text, and the series as a one-vintage frame.
+
+    One request. Every row must have, in each dimension, the value the key asks for.
+    """
+    what = f"OECD series {' '.join(code.split())}"
+    form = OECD_CODE.fullmatch(code)
+    if not form:
+        raise SourceError(f"{what}: the code is not of the form <agency>,<dataflow>/<key>")
+    flow, key = form.groups()
+    parts = key.split(".")
+    if len(parts) != len(OECD_DIMENSIONS) or not all(OECD_KEY_PART.fullmatch(part) for part in parts):
+        raise SourceError(f"{what}: the key does not give one value for each of the {len(OECD_DIMENSIONS)} dimensions")
+    fetch_date = pd.Timestamp.today().normalize()
+    # the comma after the dataflow is followed by its version: none, which is the latest
+    response = _request(f"{OECD_DATA_URL}/{flow},/{key}", {"format": "csvfilewithlabels"}, get, sleep, what)
+    table = _csv_table(response, what)
+    for dimension, asked in zip(OECD_DIMENSIONS, parts, strict=True):
+        if dimension not in table.columns:
+            raise SourceError(f"{what}: the response could not be read as a series (no column {dimension})")
+        other = table.loc[table[dimension] != asked, dimension]
+        if not other.empty:
+            raise SourceError(_scrub(f"{what}: {dimension} is {other.iloc[0]!r}, not {asked!r}", None))
+    # the OECD's rows are in no order
+    return table, _one_vintage(table, fetch_date, what).sort_values("obs_date", ignore_index=True)
+
+
+def oecd_series(code: str, get=None, sleep=None) -> pd.DataFrame:
+    """One monthly or quarterly OECD series as published today: one vintage, dated the day it was fetched.
+
+    `code` is `<agency>,<dataflow>/<key>`, the key with one value for each dimension.
+    """
+    return _oecd_download(code, get, sleep)[1]
+
+
+def oecd_description(code: str, get=None, sleep=None) -> dict:
+    """What the OECD says of one series, by the labels of its dimensions, and its first and last period.
+
+    It takes one download of the series, which must be one that `oecd_series` accepts. The periods are those with
+    a value, as `YYYY-MM` of their first month; both are empty when no period has one.
+    """
+    table, frame = _oecd_download(code, get, sleep)
     try:
-        table = pd.read_csv(io.BytesIO(response.content), dtype=str, keep_default_na=False)
-        frame = pd.DataFrame(
-            {
-                "obs_date": [_ecb_date(text) for text in table["TIME_PERIOD"]],
-                "value": [float(text) if text else float("nan") for text in table["OBS_VALUE"]],
-                "realtime_start": fetch_date,
-                "realtime_end": OPEN_END,
-            }
-        )
-    except (KeyError, ValueError) as error:
-        raise SourceError(_scrub(f"{what}: the response could not be read as a series ({error})", None)) from None
-    if frame.empty:
-        raise SourceError(f"{what}: the response holds no observations")
-    if frame["obs_date"].duplicated().any():
-        raise SourceError(f"{what}: the response holds more than one value for a period")
-    return _typed(frame)
+        labels = table.iloc[0]
+        described = {
+            "title": f"{labels['Transaction']}, {labels['Reference area']}",
+            "units": f"{labels['Unit of measure']}, {labels['Price base']}",
+            "frequency": labels["Frequency of observation"],
+            "seasonal_adjustment": labels["Adjustment"],
+        }
+    except KeyError as error:
+        raise SourceError(f"OECD series {code}: the response has no column {error}") from None
+    periods = frame.loc[frame["value"].notna(), "obs_date"]
+    described["observation_start"] = f"{periods.min():%Y-%m}" if len(periods) else ""
+    described["observation_end"] = f"{periods.max():%Y-%m}" if len(periods) else ""
+    return described
 
 
 def _write_atomically(frame: pd.DataFrame, path: Path) -> None:
@@ -325,6 +413,8 @@ def fetch_all(registry: pd.DataFrame, cache_dir: Path, get=None, sleep=None) -> 
                 frame = gscpi_latest(get=get, sleep=sleep)
             elif row.source == "ecb":
                 frame = ecb_series(row.code, get=get, sleep=sleep)
+            elif row.source == "oecd":
+                frame = oecd_series(row.code, get=get, sleep=sleep)
             else:
                 raise SourceError(f"unknown source {row.source!r}")
             cache_dir.mkdir(parents=True, exist_ok=True)

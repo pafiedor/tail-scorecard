@@ -531,6 +531,176 @@ def test_fetch_all_uses_the_ecb_source(tmp_path):
     assert sources.load_cache(tmp_path)["stress_xx"]["value"].tolist() == [1.5]
 
 
+# --- OECD data service --------------------------------------------------------------------------------------------
+
+OECD_FLOW = "OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD"
+OECD_CODE = f"{OECD_FLOW}/Q.Y.AUT.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102"
+OECD_CELLS = {  # each dimension's column and its label column, in the order of the key
+    ("FREQ", "Frequency of observation"): ("Q", "Quarterly"),
+    ("ADJUSTMENT", "Adjustment"): ("Y", "Calendar and seasonally adjusted"),
+    ("REF_AREA", "Reference area"): ("AUT", "Austria"),
+    ("SECTOR", "Institutional sector"): ("S1", "Total economy"),
+    ("COUNTERPART_SECTOR", "Counterpart institutional sector"): ("S1", "Total economy"),
+    ("TRANSACTION", "Transaction"): ("B1GQ", "Gross domestic product"),
+    ("INSTR_ASSET", "Financial instruments and non-financial assets"): ("_Z", "Not applicable"),
+    ("ACTIVITY", "Economic activity"): ("_Z", "Not applicable"),
+    ("EXPENDITURE", "Expenditure"): ("_Z", "Not applicable"),
+    ("UNIT_MEASURE", "Unit of measure"): ("USD_PPP", "US dollars, PPP converted"),
+    ("PRICE_BASE", "Price base"): ("LR", "Chain linked volume (rebased)"),
+    ("TRANSFORMATION", "Transformation"): ("LA", "Annual levels"),
+    ("TABLE_IDENTIFIER", "Table identifier"): ("T0102", "Table 0102 - GDP identity from the expenditure side"),
+}
+OECD_DIMENSIONS = [column for column, _ in OECD_CELLS]
+
+
+def oecd_csv(*observations, last_row=None, without=()):
+    """An answer of the OECD: made-up values; `last_row` replaces cells of the last row, `without` drops columns."""
+    rows = []
+    for period, value in observations:
+        row = {"STRUCTURE": "DATAFLOW", "STRUCTURE_NAME": "Quarterly GDP, US Dollars"}
+        for columns, cells in OECD_CELLS.items():
+            row.update(zip(columns, cells, strict=True))
+        rows.append({**row, "TIME_PERIOD": period, "Time period": "", "OBS_VALUE": value, "Observation value": ""})
+    if last_row:
+        rows[-1].update(last_row)
+    header = ["STRUCTURE", "STRUCTURE_NAME", *(name for pair in OECD_CELLS for name in pair)]
+    header += ["TIME_PERIOD", "Time period", "OBS_VALUE", "Observation value"]
+    table = pd.DataFrame(rows, columns=header).drop(columns=list(without))
+    return FakeResponse(200, content=table.to_csv(index=False).encode())
+
+
+def test_oecd_series_is_one_vintage_dated_the_fetch_day_in_time_order(monkeypatch):
+    monkeypatch.delenv("FRED_API_KEY", raising=False)
+    get = FakeGet(oecd_csv(("2020-Q4", "103.5"), ("2020-Q1", "100"), ("2020-Q3", ""), ("2020-Q2", "NaN")))
+    before = pd.Timestamp.today().normalize()
+    frame = sources.oecd_series(OECD_CODE, get=get)
+    after = pd.Timestamp.today().normalize()
+
+    assert list(frame.columns) == COLUMNS and list(frame.index) == [0, 1, 2, 3]
+    assert list(frame["obs_date"]) == list(pd.date_range("2020-01-01", periods=4, freq="QS"))
+    assert frame["value"].fillna(-1.0).tolist() == [100.0, -1.0, -1.0, 103.5]
+    assert frame["realtime_start"].nunique() == 1
+    assert before <= frame["realtime_start"].iloc[0] <= after
+    assert set(frame["realtime_end"]) == {OPEN_END}
+    for column in ("obs_date", "realtime_start", "realtime_end"):
+        assert frame[column].dtype == "datetime64[ns]"
+    url = (
+        "https://sdmx.oecd.org/public/rest/data/OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD,/"
+        "Q.Y.AUT.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102"
+    )
+    assert get.calls == [(url, {"format": "csvfilewithlabels"})]
+
+
+def test_oecd_description_comes_from_one_download():
+    get = FakeGet(oecd_csv(("2020-Q4", ""), ("2020-Q3", "101"), ("2019-Q4", "99"), ("2019-Q3", "")))
+    assert sources.oecd_description(OECD_CODE, get=get) == {
+        "title": "Gross domestic product, Austria",
+        "units": "US dollars, PPP converted, Chain linked volume (rebased)",
+        "frequency": "Quarterly",
+        "seasonal_adjustment": "Calendar and seasonally adjusted",
+        "observation_start": "2019-10",
+        "observation_end": "2020-07",
+    }
+    assert len(get.calls) == 1
+
+
+def test_oecd_description_of_a_series_without_a_value_has_no_periods():
+    described = sources.oecd_description(OECD_CODE, get=FakeGet(oecd_csv(("2020-Q4", ""))))
+    assert (described["observation_start"], described["observation_end"]) == ("", "")
+
+
+def test_oecd_description_without_a_label_column_raises_source_error():
+    with pytest.raises(sources.SourceError, match="no column 'Price base'"):
+        sources.oecd_description(OECD_CODE, get=FakeGet(oecd_csv(("2020-Q1", "1"), without=["Price base"])))
+
+
+@pytest.mark.parametrize("read", ["oecd_series", "oecd_description"])
+@pytest.mark.parametrize(
+    "response",
+    [
+        FakeResponse(200, content=b""),
+        FakeResponse(200, content=b"<html>not a table</html>"),
+        FakeResponse(200, content=b"\xff\xfe\x00"),
+        oecd_csv(),
+        oecd_csv(("2020-01-15", "1")),
+        oecd_csv(("2020", "1")),
+        oecd_csv(("2020-Q5", "1")),
+        oecd_csv(("2020-Q1", "high")),
+        oecd_csv(("2020-Q1", "1"), ("2020-Q1", "2")),
+        oecd_csv(("2020-Q1", "1"), without=["PRICE_BASE"]),
+        FakeResponse(404),
+    ],
+    ids=["empty", "html", "bytes", "no rows", "a day", "a year", "quarter 5", "text", "twice", "no column", "404"],
+)
+def test_oecd_answer_that_is_not_one_series_raises_source_error(read, response):
+    with pytest.raises(sources.SourceError) as caught:
+        getattr(sources, read)(OECD_CODE, get=FakeGet(response))
+    assert OECD_CODE in str(caught.value)
+    assert "\n" not in str(caught.value)
+
+
+@pytest.mark.parametrize("read", ["oecd_series", "oecd_description"])
+@pytest.mark.parametrize("dimension", OECD_DIMENSIONS)
+def test_oecd_dimension_that_is_not_the_one_asked_for_is_named_on_any_row(read, dimension):
+    asked = dict(zip(OECD_DIMENSIONS, OECD_CODE.split("/")[1].split("."), strict=True))[dimension]
+    get = FakeGet(oecd_csv(("2020-Q1", "1"), ("2020-Q2", "2"), last_row={dimension: "OTHER"}))
+    with pytest.raises(sources.SourceError) as caught:
+        getattr(sources, read)(OECD_CODE, get=get)
+    assert f"{dimension} is 'OTHER', not {asked!r}" in str(caught.value)
+
+
+OECD_KEY = OECD_CODE.split("/")[1]
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "",
+        OECD_FLOW,
+        f"{OECD_FLOW}/",
+        OECD_KEY,
+        f"OECD.SDD.NAD/{OECD_KEY}",
+        f",DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/{OECD_KEY}",
+        f"OECD.SDD.NAD,/{OECD_KEY}",
+        f"{OECD_FLOW},/{OECD_KEY}",
+        f"{OECD_FLOW},1.1/{OECD_KEY}",
+        f"{OECD_CODE}/more",
+        f"{OECD_CODE}?startPeriod=2000",
+        f"{OECD_CODE}\n",
+        f"{OECD_CODE}.X",
+        OECD_CODE.removesuffix(".T0102"),
+        OECD_CODE.replace(".AUT.", ".."),
+        OECD_CODE.replace(".AUT.", ".AUT+BEL."),
+        OECD_CODE.replace(".AUT.", ".*."),
+        OECD_CODE.removesuffix("T0102"),
+    ],
+)
+def test_oecd_code_that_does_not_name_one_series_is_refused_before_any_request(code):
+    get = FakeGet()
+    for read in (sources.oecd_series, sources.oecd_description):
+        with pytest.raises(sources.SourceError) as caught:
+            read(code, get=get)
+        assert "\n" not in str(caught.value)
+    assert get.calls == []
+
+
+def test_oecd_rate_limit_is_retried_with_back_off():
+    sleep = FakeSleep()
+    get = FakeGet(FakeResponse(429), FakeResponse(429), oecd_csv(("2020-Q1", "1")))
+    assert len(sources.oecd_series(OECD_CODE, get=get, sleep=sleep)) == 1
+    assert len(sleep.calls) == 2 and sleep.calls[0] < sleep.calls[1]
+
+
+def test_fetch_all_uses_the_oecd_source_with_one_request_a_series(tmp_path):
+    get = FakeGet(oecd_csv(("2020-Q1", "1.5")), oecd_csv(("2020-Q1", "1.5")))
+    registry = registry_frame(("gdp_at", "oecd", OECD_CODE), ("gdp_be", "oecd", OECD_CODE.replace("AUT", "BEL")))
+    status = sources.fetch_all(registry, tmp_path, get=get)
+    assert status["gdp_at"] == "ok"
+    assert "REF_AREA is 'AUT', not 'BEL'" in status["gdp_be"]
+    assert len(get.calls) == 2
+    assert list(sources.load_cache(tmp_path)) == ["gdp_at"]
+
+
 # --- default transport --------------------------------------------------------------------------------------------
 
 
