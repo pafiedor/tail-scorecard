@@ -235,6 +235,39 @@ def chart_texts(monkeypatch, card, forecasts, credit, out_dir):
     return texts
 
 
+def test_the_credit_chart_has_year_labels_under_every_column_and_nowhere_else(credit, tmp_path, monkeypatch):
+    card, forecasts = scored_forecasts(monkeypatch)
+    figures = {}
+    monkeypatch.setattr(report, "_save", lambda figure, path: figures.setdefault(path.name, figure) and path)
+
+    write_charts(card, forecasts, credit, tmp_path)  # ten countries: two full rows of five
+
+    figure = figures["credit_measures.png"]
+    figure.canvas.draw()
+    drawn = [ax for ax in figure.axes if ax.get_visible()]
+    labelled = [ax for ax in drawn if any(t.get_visible() and t.get_text() for t in ax.get_xticklabels())]
+    assert len(drawn) == 10 and len(labelled) == 5
+    assert sorted(ax.get_title(loc="left") for ax in labelled) == COUNTRIES[5:10]  # the lower row
+    assert all(re.fullmatch(r"\d{4}", t.get_text()) for ax in labelled for t in ax.get_xticklabels() if t.get_text())
+
+
+def test_a_column_of_the_credit_chart_whose_last_row_is_empty_is_labelled_under_its_lowest_panel(tmp_path, monkeypatch):
+    card, forecasts = scored_forecasts(monkeypatch)
+    seven = credit_measures(make_cache(countries=9, quarters=60), make_registry(9))  # two are left out by rule
+    figures = {}
+    monkeypatch.setattr(report, "_save", lambda figure, path: figures.setdefault(path.name, figure) and path)
+
+    write_charts(card, forecasts, seven, tmp_path)
+
+    figure = figures["credit_measures.png"]
+    figure.canvas.draw()
+    drawn = [ax for ax in figure.axes if ax.get_visible()]
+    labelled = [ax for ax in drawn if any(t.get_visible() and t.get_text() for t in ax.get_xticklabels())]
+    assert len(seven) == 7 and len(drawn) == 7
+    # five columns: the first two end in the second row, the other three in the first
+    assert sorted(ax.get_title(loc="left") for ax in labelled) == sorted([*list(seven)[5:7], *list(seven)[2:5]])
+
+
 def test_only_the_credit_chart_names_a_country(credit, tmp_path, monkeypatch):
     card, forecasts = scored_forecasts(monkeypatch)
 

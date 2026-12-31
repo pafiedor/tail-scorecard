@@ -48,7 +48,7 @@ SAMPLE_MARKERS = {
     "ex_2008_13": {"label": "without 2008-13", "marker": "s", "s": 90, "facecolor": "none", "zorder": 3},
 }
 CREDIT_COLUMNS = 5  # panels in a row of the credit chart
-CREDIT_TICK_YEARS = 10
+CREDIT_TICK_YEARS = 20
 
 
 def _number(value: float, pattern: str) -> str:
@@ -194,6 +194,11 @@ def _credit_chart(credit: dict[str, pd.DataFrame], path: Path) -> Path:
         ax.set_title(country, fontsize=9, color=INK, loc="left")
         ax.xaxis.set_major_locator(YearLocator(CREDIT_TICK_YEARS))
         ax.xaxis.set_major_formatter(DateFormatter("%Y"))
+    # the years are shared: they are written once under every column, under its lowest panel
+    for column in range(columns):
+        drawn = [ax for ax in axes[:, column] if ax.get_visible()]
+        for ax in drawn:
+            ax.tick_params(axis="x", labelbottom=ax is drawn[-1])
     if not credit:
         axes[0, 0].set_visible(True)
         axes[0, 0].text(0.5, 0.5, "no credit series in the cache", ha="center", va="center", color=MUTED, fontsize=9)

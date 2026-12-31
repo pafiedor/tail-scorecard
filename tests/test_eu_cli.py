@@ -128,7 +128,15 @@ def test_eu_growth_is_the_second_application():
     assert list(apps.APPLICATIONS) == ["us-costs", "eu-growth"]
     assert application.name == "eu-growth" and application.rules == RULES
     assert application.data == Path("data/eu_growth") and application.results == Path("results/eu_growth")
-    assert list(application.commands) == ["find-series", "check-series", "fetch", "backtest", "score", "report"]
+    assert list(application.commands) == [
+        "find-series",
+        "check-series",
+        "fetch",
+        "backtest",
+        "score",
+        "report",
+        "credit-comovement",
+    ]
     assert set(application.help) == set(application.commands)
     assert application.all_steps == ("check-series", "fetch", "backtest", "score", "report")
     assert application.options == {}
@@ -702,7 +710,9 @@ def test_fetch_writes_only_under_the_cache_of_this_application(first_application
     assert err == "" and out.splitlines() == [f"{key}: ok" for key in registry["key"]]
 
 
-@pytest.mark.parametrize("command", ["fetch", "backtest", "find-series", "check-series", "score", "report"])
+@pytest.mark.parametrize(
+    "command", ["fetch", "backtest", "find-series", "check-series", "score", "report", "credit-comovement"]
+)
 @pytest.mark.parametrize(
     "where",
     [["--data", "data"], ["--data", "./data/"], ["--results", "results"], ["--data", "results"], ["--results", "data"]],
@@ -953,6 +963,34 @@ def test_report_refuses_a_scorecard_without_the_six_labels(scored, capsys):
 
     assert "score" in one_error_line(capsys)
     assert not (scored / "results" / "eu_growth" / "skill.png").exists()
+
+
+def test_credit_comovement_writes_numbers_for_the_main_panel_and_nothing_else(repo, registry, capsys):
+    data = repo / "data" / "eu_growth"
+    data.mkdir(parents=True)
+    for key, frame in panel_cache(countries=12, quarters=180).items():
+        frame.to_parquet(data / f"{key}.parquet", index=False)
+
+    assert main([*APP, "credit-comovement"]) == 0
+
+    assert files_under(repo / "results") == {"eu_growth/credit_comovement.csv"}
+    table = pd.read_csv(repo / "results" / "eu_growth" / "credit_comovement.csv")
+    assert list(table.columns) == ["country", "period", "n_quarters", "correlation", "mean_abs_gap"]
+    main_panel = list(registry.loc[registry["panel"] == "main", "country"].drop_duplicates())
+    assert list(table["country"]) == [country for country in main_panel for _ in range(2)]
+    assert set(table["period"]) == {"1996-2013", "2014 on"}
+    out, err = capsys.readouterr()
+    assert err == "" and "credit_comovement.csv" in out and "median" in out
+
+
+def test_credit_comovement_without_a_cache_names_fetch(repo, registry, capsys):
+    assert main([*APP, "credit-comovement"]) == 2
+    assert "fetch" in one_error_line(capsys)
+    assert not (repo / "results").exists()
+
+
+def test_credit_comovement_is_not_a_step_of_all():
+    assert "credit-comovement" in commands.COMMANDS and "credit-comovement" not in commands.ALL_STEPS
 
 
 def test_the_report_module_has_its_own_markers():

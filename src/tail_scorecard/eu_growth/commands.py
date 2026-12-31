@@ -1,7 +1,8 @@
-"""The commands of eu-growth: find-series, check-series, fetch, backtest, score and report.
+"""The commands of eu-growth: find-series, check-series, fetch, backtest, score, report and credit-comovement.
 
-`all` runs the last five in that order; the command line runs it, from `ALL_STEPS`. `find-series` comes before
-any of them and writes candidates only: the registry is filled by hand from what was confirmed.
+`all` runs check-series to report in that order; the command line runs it, from `ALL_STEPS`. `find-series` comes
+before any of them and writes candidates only: the registry is filled by hand from what was confirmed.
+`credit-comovement` is a check added after the result and is not a step of `all`.
 
 Every command keeps to this application's own directories. None runs with the cache or the results of the
 first application, whose files have other meanings under the same names.
@@ -16,6 +17,7 @@ import pandas as pd
 
 from tail_scorecard.eu_growth import report
 from tail_scorecard.eu_growth.backtest import HORIZONS, PANELS, ROLES, attach_outcomes, run_backtest
+from tail_scorecard.eu_growth.comovement import credit_comovement
 from tail_scorecard.eu_growth.scoring import (
     COMPARISON_COLUMNS,
     LABEL_QUANTILE,
@@ -115,6 +117,7 @@ SCORECARD_FILE = "scorecard.csv"
 TEST_SIZE_FILE = "test_size.csv"
 BY_COUNTRY_FILE = "by_country.csv"
 ALL_COUNTRIES_FILE = "scorecard_all_countries.csv"
+COMOVEMENT_FILE = "credit_comovement.csv"
 
 DESCRIPTION_FIELDS = ["title", "units", "frequency", "seasonal_adjustment", "observation_start", "observation_end"]
 CANDIDATE_COLUMNS = ["country", "role", "source", "code", *DESCRIPTION_FIELDS, "last_updated", "result"]
@@ -428,6 +431,26 @@ def _report(args) -> int:
     return 0
 
 
+def _credit_comovement(args) -> int:
+    """Write how closely the two credit measures of each country of the main panel move together: numbers only.
+
+    A check made after the result. It reads the cached credit series and writes one file; it reads no forecast
+    and changes no score, and it is not a step of `all`.
+    """
+    registry = _series()
+    cache = _cached(args, registry)
+    if not cache:
+        raise UsageError(f"{args.data} holds no cached series of the registry; run fetch first")
+    table = credit_comovement(report.credit_measures(cache, registry))
+    args.results.mkdir(parents=True, exist_ok=True)
+    table.to_csv(args.results / COMOVEMENT_FILE, index=False)
+    medians = table.groupby("period", sort=False)[["correlation", "mean_abs_gap"]].median()
+    for period, row in medians.iterrows():
+        print(f"{period}: median correlation {row['correlation']:.2f}, median gap {row['mean_abs_gap']:.1f} points")
+    print(f"{table['country'].nunique()} countries in {args.results / COMOVEMENT_FILE}")
+    return 0
+
+
 def _in_own_directories(command: Callable) -> Callable:
     def run(args) -> int:
         _own_directories(args)
@@ -445,6 +468,7 @@ COMMANDS = {
         "backtest": _backtest,
         "score": _score,
         "report": _report,
+        "credit-comovement": _credit_comovement,
     }.items()
 }
 HELP = {
@@ -454,4 +478,5 @@ HELP = {
     "backtest": "run the walk-forward backtest of the country panel on the cached series",
     "score": "score the forecasts into the scorecard, with the measured size of the test",
     "report": "write the charts and the README's result for this application",
+    "credit-comovement": "write how closely the two credit measures move together, by country (after the result)",
 }

@@ -351,12 +351,26 @@ Windows are those that do not overlap: the origins scored, divided by the horizo
 None of the six comparisons earns "beats". Over the full sample the credit models score within a few hundredths of
 the stress model at both horizons, and total credit scores no better than bank credit. The two reduced samples pull
 in opposite directions. Without 2020-21 the credit models do better against stress (bank credit by 0.05 at 4
-quarters, with a statistic of -2.20); without 2008-13 both do no better than stress at either horizon (skill
-between -0.01 and -0.10). The rules test the full sample only, and there the statistic of bank credit against
-stress at 4 quarters is -0.50 against a critical value of -1.58. The test rejected too often in the simulation the
-rules prescribe (15% where 10% is meant), so the simulated critical value was used for every label, as
+quarters); without 2008-13 both do no better than stress at either horizon (skill between -0.01 and -0.10). The
+rules test the full sample only, and there the statistic of bank credit against stress at 4 quarters is -0.50
+against a critical value of -1.58. The test rejected too often in the simulation the rules prescribe (15% where 10%
+is meant), so the simulated critical value was used for every label, as
 [results/eu_growth/test_size.csv](results/eu_growth/test_size.csv) shows. At 12 quarters there are 9 windows that
 do not overlap, which is little to test on.
+
+The benchmark of the labels is itself weak at the long horizon. At 12 quarters the stress model scores below
+`unconditional`, each country's own past quantile with no predictor at all, and so do `own_history` and total
+credit; only bank credit is above it, by 0.01. At 4 quarters every model but `garch` is above `unconditional`.
+Skill against `unconditional` at the 0.10 quantile, full sample, from
+[results/eu_growth/scorecard.csv](results/eu_growth/scorecard.csv); none of these comparisons is labelled:
+
+| Model | 4 quarters | 12 quarters |
+|---|---|---|
+| `own_history` | +0.04 | -0.02 |
+| `stress` | +0.06 | -0.02 |
+| `bank_credit` | +0.07 | +0.01 |
+| `total_credit` | +0.06 | -0.03 |
+| `garch` | -0.04 | -0.32 |
 
 The full scorecard, with every quantile and sample and each model against the three benchmarks, is
 [results/eu_growth/scorecard.csv](results/eu_growth/scorecard.csv);
@@ -366,15 +380,54 @@ Luxembourg added, also without labels. The charts are [skill.png](results/eu_gro
 [credit_measures.png](results/eu_growth/credit_measures.png) and
 [forecast_vs_outcome.png](results/eu_growth/forecast_vs_outcome.png).
 
-Three limits of the data, set out in [docs/DEVIATIONS.md](docs/DEVIATIONS.md):
+Two limits of the data, set out in [docs/DEVIATIONS.md](docs/DEVIATIONS.md):
 
 - GDP has no vintages, and before the mid-1990s most of its quarters are the OECD's own estimates. The Greek ones
   move by more than 5 per cent in a quarter 15 times before 1995.
 - Ten countries of the European Union are missing because FRED has no BIS credit series for them: Bulgaria,
   Croatia, Cyprus, Estonia, Latvia, Lithuania, Malta, Romania, Slovakia and Slovenia. Ireland and Luxembourg are
   left out of the labels by the rules.
-- The bank credit series is titled "by Banks"; that it means domestic banks rests on the BIS's coding and was not
-  checked against its documentation.
+
+The bank credit series is titled "by Banks" on FRED. The BIS describes bank credit as credit extended by domestic
+banks to the private non-financial sector, and total credit as financing from all sources, including domestic
+banks, other domestic financial corporations, non-financial corporations and non-residents ([BIS, Credit to the
+non-financial sector](https://data.bis.org/topics/TOTAL_CREDIT)). So the two models compare what the rules say they
+compare.
+
+### Added after the result (2026-12-31)
+
+After the scorecard was read, one more thing was measured: how closely the two credit measures move together in
+each country. `tail-scorecard --app eu-growth credit-comovement` takes the 8-quarter change of the bank credit
+ratio and of the total credit ratio, in their latest values, and gives for each country of the main panel their
+correlation and the mean absolute gap between them, in 1996-2013 and from 2014 to 2026Q2. The function is
+`tail_scorecard.eu_growth.comovement.credit_comovement`; the numbers are in
+[results/eu_growth/credit_comovement.csv](results/eu_growth/credit_comovement.csv). It reads no forecast and
+changes no score and no label.
+
+| Country | Correlation, 1996-2013 | Correlation, 2014 on | Gap, 1996-2013 | Gap, 2014 on |
+|---|---|---|---|---|
+| AT | +0.52 | +0.86 | 3.6 | 3.7 |
+| BE | -0.08 | +0.66 | 12.4 | 11.0 |
+| CZ | +0.87 | +0.43 | 3.5 | 2.4 |
+| DE | +0.76 | +0.97 | 3.7 | 2.3 |
+| DK | +0.90 | +0.53 | 6.5 | 7.2 |
+| ES | +0.93 | +0.95 | 6.2 | 4.7 |
+| FI | +0.84 | +0.67 | 5.2 | 4.6 |
+| FR | +0.81 | +0.91 | 3.4 | 6.4 |
+| GB | +0.72 | +0.95 | 6.3 | 6.2 |
+| GR | +0.91 | +0.31 | 2.0 | 8.9 |
+| HU | +0.95 | +0.81 | 6.1 | 6.1 |
+| IT | +0.83 | +0.92 | 3.1 | 2.7 |
+| NL | +0.52 | +0.26 | 9.1 | 14.6 |
+| PL | +0.86 | +0.97 | 3.5 | 1.9 |
+| PT | +0.80 | +0.92 | 5.4 | 5.0 |
+| SE | +0.84 | +0.88 | 8.2 | 8.1 |
+| Median | +0.83 | +0.87 | 5.3 | 5.6 |
+
+The gap is in points of GDP. The median correlation is 0.83 in the first period and 0.87 in the second; a run made
+outside this repository got 0.84 and 0.87. The correlation is higher in the second period in 10 of the 16 countries
+and lower in 6, most of all in Greece, the Czech Republic and Denmark; the median gap is about the same, 5.3 and
+5.6 points. The periods were chosen after the result and the numbers are descriptive: no test is made of them.
 
 ## How to run it
 
@@ -416,7 +469,8 @@ tail-scorecard --app eu-growth report         # the charts, and its result block
 ```
 
 `--app` comes before the command. `tail-scorecard --app eu-growth all` runs the five in that order; `find-series`
-lists candidate series and writes no registry.
+lists candidate series and writes no registry, and `credit-comovement` writes the check added after the result.
+Neither is a step of `all`.
 
 ## The wording rules
 
@@ -459,6 +513,8 @@ the properties of it found so far that a reader should have. In short:
   vintages.
 - Four checks of that GDP series are recorded: against the national-currency series, large quarterly changes,
   Germany before 1991, and the publication lag.
+- How closely the two credit measures move together was measured after the result; it changes no label.
+- That the "by Banks" series is credit from domestic banks was confirmed from the BIS's own description.
 - A series whose source has no archive is read with its lag at every origin.
 
 ## What is not included
@@ -473,8 +529,8 @@ the properties of it found so far that a reader should have. In short:
 
 ## Licence and citation
 
-Code: MIT (see [LICENSE](LICENSE)). Results in `results/`: CC BY 4.0. The chart
-`results/eu_growth/credit_measures.png` is drawn from credit series of the Bank for International Settlements,
-taken from FRED; the series themselves are not in the repository.
+Code: MIT (see [LICENSE](LICENSE)). Results in `results/`: CC BY 4.0, with one exception. The chart
+`results/eu_growth/credit_measures.png` is outside CC BY: it shows BIS statistics, used under the BIS's terms
+(https://www.bis.org/terms_statistics.htm). The series themselves are not in the repository.
 
 To cite: Paweł Fiedor, *tail-scorecard*, version 0.1.0, 2026. https://github.com/pafiedor/tail-scorecard

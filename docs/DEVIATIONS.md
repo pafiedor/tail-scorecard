@@ -409,3 +409,24 @@ what sets the date is the Italian bank credit series, which starts in 1974Q4. Th
 2026-12-31, of which about 133 and 117 have an outcome in the data. Portugal joins in 1993 (1995 at 12 quarters),
 Belgium in 2006 (2008), Greece in 2008 (2010), the Czech Republic in 2013 (2015), Hungary and Poland in 2015
 (2017); the later ones wait for 60 quarters of the stress index.
+
+## 2026-12-31: bank credit is credit from domestic banks
+
+The entry on the registry above left open whether FRED's "by Banks" series is credit from domestic banks, as the
+reading rules say. It is. The BIS writes that "bank credit includes credit extended by domestic banks to the
+private non-financial sector", and describes total credit as financing from all sources, non-residents among them
+(https://data.bis.org/topics/TOTAL_CREDIT, read on 2026-12-31). The chart `results/eu_growth/credit_measures.png`
+shows BIS statistics and is outside the CC BY licence of the other results; the BIS's terms are at
+https://www.bis.org/terms_statistics.htm. That page refused an automated request on 2026-12-31 and was not read
+from here.
+
+## 2026-12-31: the co-movement of the two credit measures, added after the result
+
+After the scorecard of the second application was read, `tail_scorecard.eu_growth.comovement.credit_comovement` and
+the command `credit-comovement` were added. For each of the 16 countries of the main panel they give the
+correlation of `bank8` with `total8` (the 8-quarter changes of the two credit ratios, latest values, nothing
+carried) and the mean absolute gap between them, over 1996Q1-2013Q4 and from 2014Q1, in
+`results/eu_growth/credit_comovement.csv`. The median correlation is 0.835 and 0.872; a run made outside the
+repository got 0.84 and 0.87. The two periods and the measure were chosen after the result. Nothing in it enters a
+forecast, a score or a label, the command is not a step of `all`, and the file holds numbers by country and period,
+no series. On the same day the credit chart was redrawn with the years under every column; its lines are unchanged.
