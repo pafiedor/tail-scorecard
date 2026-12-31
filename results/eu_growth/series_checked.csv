@@ -1,0 +1,73 @@
+key,country,role,code,title,units,frequency,seasonal_adjustment,observation_start,observation_end,result
+gdp_at,AT,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.AUT.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Austria","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_at,AT,bank,QATPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Austria",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1960-10-01,2026-04-01,ok
+total_at,AT,total,QATPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Austria",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1960-10-01,2026-04-01,ok
+stress_at,AT,stress,CLIFS.M.AT._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1970-01,2026-11,ok
+gdp_be,BE,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.BEL.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Belgium","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_be,BE,bank,QBEPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Belgium",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1970-10-01,2026-04-01,ok
+total_be,BE,total,QBEPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Belgium",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1970-10-01,2026-04-01,ok
+stress_be,BE,stress,CLIFS.M.BE._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1990-01,2026-11,ok
+gdp_cz,CZ,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.CZE.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Czechia","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1995-01,2026-07,ok
+bank_cz,CZ,bank,QCZPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Czech Republic",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1993-01-01,2026-04-01,ok
+total_cz,CZ,total,QCZPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Czech Republic",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1993-01-01,2026-04-01,ok
+stress_cz,CZ,stress,CLIFS.M.CZ._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1997-04,2026-11,ok
+gdp_de,DE,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.DEU.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Germany","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_de,DE,bank,QDEPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Germany",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1960-10-01,2026-04-01,ok
+total_de,DE,total,QDEPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Germany",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1960-10-01,2026-04-01,ok
+stress_de,DE,stress,CLIFS.M.DE._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1970-01,2026-11,ok
+gdp_dk,DK,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.DNK.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Denmark","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_dk,DK,bank,QDKPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Denmark",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1966-10-01,2026-04-01,ok
+total_dk,DK,total,QDKPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Denmark",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1966-10-01,2026-04-01,ok
+stress_dk,DK,stress,CLIFS.M.DK._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1970-01,2026-11,ok
+gdp_es,ES,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.ESP.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Spain","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_es,ES,bank,QESPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Spain",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1970-01-01,2026-04-01,ok
+total_es,ES,total,QESPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Spain",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1970-01-01,2026-04-01,ok
+stress_es,ES,stress,CLIFS.M.ES._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1970-01,2026-11,ok
+gdp_fi,FI,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.FIN.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Finland","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_fi,FI,bank,QFIPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Finland",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1974-01-01,2026-04-01,ok
+total_fi,FI,total,QFIPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Finland",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1970-10-01,2026-04-01,ok
+stress_fi,FI,stress,CLIFS.M.FI._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1970-01,2026-11,ok
+gdp_fr,FR,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.FRA.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, France","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_fr,FR,bank,QFRPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for France",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1969-10-01,2026-04-01,ok
+total_fr,FR,total,QFRPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for France",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1969-10-01,2026-04-01,ok
+stress_fr,FR,stress,CLIFS.M.FR._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1970-01,2026-11,ok
+gdp_gb,GB,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.GBR.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, United Kingdom","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1955-01,2026-07,ok
+bank_gb,GB,bank,QGBPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for United Kingdom",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1963-01-01,2026-04-01,ok
+total_gb,GB,total,QGBPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for United Kingdom",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1963-01-01,2026-04-01,ok
+stress_gb,GB,stress,CLIFS.M.GB._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1970-01,2026-11,ok
+gdp_gr,GR,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.GRC.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Greece","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_gr,GR,bank,QGRPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Greece",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1970-10-01,2026-04-01,ok
+total_gr,GR,total,QGRPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Greece",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1970-10-01,2026-04-01,ok
+stress_gr,GR,stress,CLIFS.M.GR._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1992-10,2026-11,ok
+gdp_hu,HU,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.HUN.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Hungary","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1995-01,2026-07,ok
+bank_hu,HU,bank,QHUPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Hungary",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1970-10-01,2026-04-01,ok
+total_hu,HU,total,QHUPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Hungary",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1970-10-01,2026-04-01,ok
+stress_hu,HU,stress,CLIFS.M.HU._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1999-02,2026-11,ok
+gdp_ie,IE,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.IRL.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Ireland","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_ie,IE,bank,QIEPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Ireland",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1971-04-01,2026-04-01,ok
+total_ie,IE,total,QIEPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Ireland",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1971-04-01,2026-04-01,ok
+stress_ie,IE,stress,CLIFS.M.IE._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1983-02,2026-11,ok
+gdp_it,IT,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.ITA.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Italy","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_it,IT,bank,QITPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Italy",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1974-10-01,2026-04-01,ok
+total_it,IT,total,QITPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Italy",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1960-10-01,2026-04-01,ok
+stress_it,IT,stress,CLIFS.M.IT._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1970-01,2026-11,ok
+gdp_lu,LU,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.LUX.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Luxembourg","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_lu,LU,bank,QLUPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Luxembourg",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,2003-01-01,2026-04-01,ok
+total_lu,LU,total,QLUPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Luxembourg",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1995-01-01,2026-04-01,ok
+stress_lu,LU,stress,CLIFS.M.LU._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1994-02,2026-11,ok
+gdp_nl,NL,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.NLD.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Netherlands","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_nl,NL,bank,QNLPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Netherlands",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1961-01-01,2026-04-01,ok
+total_nl,NL,total,QNLPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Netherlands",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1961-01-01,2026-04-01,ok
+stress_nl,NL,stress,CLIFS.M.NL._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1970-01,2026-11,ok
+gdp_pl,PL,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.POL.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Poland","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1995-01,2026-07,ok
+bank_pl,PL,bank,QPLPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Poland",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1992-01-01,2026-04-01,ok
+total_pl,PL,total,QPLPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Poland",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1992-01-01,2026-04-01,ok
+stress_pl,PL,stress,CLIFS.M.PL._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1999-08,2026-11,ok
+gdp_pt,PT,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.PRT.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Portugal","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_pt,PT,bank,QPTPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Portugal",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1960-10-01,2026-04-01,ok
+total_pt,PT,total,QPTPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Portugal",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1960-10-01,2026-04-01,ok
+stress_pt,PT,stress,CLIFS.M.PT._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1977-04,2026-11,ok
+gdp_se,SE,gdp,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.SWE.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102","Gross domestic product, Sweden","US dollars, PPP converted, Chain linked volume (rebased)",Quarterly,Calendar and seasonally adjusted,1960-01,2026-07,ok
+bank_se,SE,bank,QSEPBM770A,"Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks, for Sweden",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1961-01-01,2026-04-01,ok
+total_se,SE,total,QSEPAM770A,"Total Credit to Private Non-Financial Sector, Adjusted for Breaks, for Sweden",Percentage of GDP,"Quarterly, End of Quarter",Not Seasonally Adjusted,1961-01-01,2026-04-01,ok
+stress_se,SE,stress,CLIFS.M.SE._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,1970-01,2026-11,ok

@@ -321,8 +321,8 @@ def vintage_shares(forecasts_with_outcomes: pd.DataFrame) -> pd.DataFrame:
     window is in the sample. `share_gdp_vintage` is the share of them whose GDP was read as it stood at the
     origin (`gdp_mode` is `vintage`), `share_credit_vintage` the share whose two credit ratios both were, and
     `share_vintage` the share for which GDP and both credit ratios were. The rest used the latest values with a
-    publication lag. The stress index is read that way in every forecast and is not counted here. NaN where a
-    comparison has no scored forecast.
+    publication lag, as every forecast does for a series whose source has no archive. The stress index is read
+    that way in every forecast and is not counted here. NaN where a comparison has no scored forecast.
     """
     data = forecasts_with_outcomes
     pairs = _pairs(list(pd.unique(data["model"])))

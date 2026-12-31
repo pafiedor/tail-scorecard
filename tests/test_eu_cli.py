@@ -98,7 +98,7 @@ def commit_rules(repo):
 
 @pytest.fixture
 def registry(monkeypatch):
-    """The synthetic registry in place of the packaged one, which has no rows yet."""
+    """The synthetic registry in place of the packaged one."""
     reg = panel_registry()
     monkeypatch.setattr(commands, "load_registry", lambda name: reg.copy())
     return reg
@@ -182,17 +182,30 @@ def test_backtest_refuses_without_committed_reading_rules(repo, registry, capsys
 # the registry
 
 
-def test_the_packaged_registry_has_its_header_and_no_series_yet():
-    text = files("tail_scorecard").joinpath("data/registry_eu_growth.csv").read_text(encoding="utf-8")
-    assert text == ",".join(REGISTRY_COLUMNS) + "\n"
+def test_the_packaged_registry_names_four_series_for_each_of_its_countries():
     assert commands.REGISTRY_COLUMNS == REGISTRY_COLUMNS
-    assert commands.read_registry().empty
+    reg = commands.read_registry()
+
+    assert set(REGISTRY_COLUMNS) <= set(reg.columns)
+    assert len(reg) == 72 and reg["country"].nunique() == 18
+    assert (reg.groupby("country")["role"].apply(sorted).map(tuple) == ("bank", "gdp", "stress", "total")).all()
+    assert set(reg.loc[reg["panel"] == "extra", "country"]) == {"IE", "LU"}
+    assert reg.loc[reg["panel"] == "main", "country"].nunique() == 16
+    by_role = reg.groupby("role")["source"].agg(lambda sources: tuple(sorted(set(sources))))
+    assert by_role.to_dict() == {"bank": ("fred",), "gdp": ("oecd",), "stress": ("ecb",), "total": ("fred",)}
+    assert reg.groupby("role")["pub_lag_months"].agg(lambda lags: tuple(set(lags))).to_dict() == {
+        "bank": (6,),
+        "gdp": (3,),
+        "stress": (1,),
+        "total": (6,),
+    }
 
 
 @pytest.mark.parametrize("command", ["check-series", "fetch", "backtest", "all"])
 def test_a_command_that_needs_series_says_that_the_registry_has_none(repo, monkeypatch, capsys, command):
     commit_rules(repo)
     monkeypatch.setenv("FRED_API_KEY", FAKE_KEY)
+    use_registry(monkeypatch, panel_registry().iloc[:0])
 
     assert main([*APP, command]) == 2
 

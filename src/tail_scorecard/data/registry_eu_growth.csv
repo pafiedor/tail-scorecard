@@ -1,1 +1,73 @@
 key,country,role,panel,source,code,title_must_contain,units_must_contain,frequency,seasonal_adjustment_must_contain,max_age_months,pub_lag_months
+gdp_at,AT,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.AUT.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_at,AT,bank,main,fred,QATPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Austria,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_at,AT,total,main,fred,QATPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Austria,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_at,AT,stress,main,ecb,CLIFS.M.AT._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_be,BE,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.BEL.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_be,BE,bank,main,fred,QBEPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Belgium,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_be,BE,total,main,fred,QBEPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Belgium,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_be,BE,stress,main,ecb,CLIFS.M.BE._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_cz,CZ,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.CZE.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_cz,CZ,bank,main,fred,QCZPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Czech Republic,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_cz,CZ,total,main,fred,QCZPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Czech Republic,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_cz,CZ,stress,main,ecb,CLIFS.M.CZ._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_de,DE,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.DEU.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_de,DE,bank,main,fred,QDEPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Germany,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_de,DE,total,main,fred,QDEPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Germany,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_de,DE,stress,main,ecb,CLIFS.M.DE._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_dk,DK,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.DNK.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_dk,DK,bank,main,fred,QDKPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Denmark,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_dk,DK,total,main,fred,QDKPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Denmark,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_dk,DK,stress,main,ecb,CLIFS.M.DK._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_es,ES,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.ESP.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_es,ES,bank,main,fred,QESPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Spain,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_es,ES,total,main,fred,QESPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Spain,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_es,ES,stress,main,ecb,CLIFS.M.ES._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_fi,FI,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.FIN.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_fi,FI,bank,main,fred,QFIPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Finland,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_fi,FI,total,main,fred,QFIPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Finland,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_fi,FI,stress,main,ecb,CLIFS.M.FI._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_fr,FR,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.FRA.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_fr,FR,bank,main,fred,QFRPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; France,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_fr,FR,total,main,fred,QFRPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; France,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_fr,FR,stress,main,ecb,CLIFS.M.FR._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_gb,GB,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.GBR.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_gb,GB,bank,main,fred,QGBPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; United Kingdom,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_gb,GB,total,main,fred,QGBPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; United Kingdom,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_gb,GB,stress,main,ecb,CLIFS.M.GB._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_gr,GR,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.GRC.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_gr,GR,bank,main,fred,QGRPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Greece,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_gr,GR,total,main,fred,QGRPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Greece,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_gr,GR,stress,main,ecb,CLIFS.M.GR._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_hu,HU,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.HUN.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_hu,HU,bank,main,fred,QHUPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Hungary,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_hu,HU,total,main,fred,QHUPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Hungary,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_hu,HU,stress,main,ecb,CLIFS.M.HU._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_ie,IE,gdp,extra,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.IRL.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_ie,IE,bank,extra,fred,QIEPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Ireland,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_ie,IE,total,extra,fred,QIEPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Ireland,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_ie,IE,stress,extra,ecb,CLIFS.M.IE._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_it,IT,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.ITA.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_it,IT,bank,main,fred,QITPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Italy,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_it,IT,total,main,fred,QITPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Italy,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_it,IT,stress,main,ecb,CLIFS.M.IT._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_lu,LU,gdp,extra,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.LUX.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_lu,LU,bank,extra,fred,QLUPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Luxembourg,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_lu,LU,total,extra,fred,QLUPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Luxembourg,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_lu,LU,stress,extra,ecb,CLIFS.M.LU._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_nl,NL,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.NLD.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_nl,NL,bank,main,fred,QNLPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Netherlands,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_nl,NL,total,main,fred,QNLPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Netherlands,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_nl,NL,stress,main,ecb,CLIFS.M.NL._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_pl,PL,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.POL.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_pl,PL,bank,main,fred,QPLPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Poland,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_pl,PL,total,main,fred,QPLPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Poland,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_pl,PL,stress,main,ecb,CLIFS.M.PL._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_pt,PT,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.PRT.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_pt,PT,bank,main,fred,QPTPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Portugal,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_pt,PT,total,main,fred,QPTPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Portugal,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_pt,PT,stress,main,ecb,CLIFS.M.PT._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1
+gdp_se,SE,gdp,main,oecd,"OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD/Q.Y.SWE.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102",Gross domestic product,PPP; Chain linked volume,Quarterly,seasonally adjusted,9,3
+bank_se,SE,bank,main,fred,QSEPBM770A,Credit to Private Non-Financial Sector by Banks; Adjusted for Breaks; Sweden,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+total_se,SE,total,main,fred,QSEPAM770A,Total Credit to Private Non-Financial Sector; Adjusted for Breaks; Sweden,Percentage of GDP,Quarterly,Not Seasonally Adjusted,12,6
+stress_se,SE,stress,main,ecb,CLIFS.M.SE._Z.4F.EC.CLIFS_CI.IDX,,,Monthly,,3,1

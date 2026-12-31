@@ -271,3 +271,122 @@ Both were fixed in the rules file before any backtest of the application on real
 
 The command `score` relies on the per-horizon start: it writes nothing and fails when a horizon never started,
 since the scorecard would then carry fewer than the six labels the rules promise.
+
+## 2026-12-31: GDP of the second application comes from the OECD, not from FRED
+
+The design takes every country's GDP from FRED, with its vintages. The series found there
+(`CLVMNACSCAB1GQ<country>`, from Eurostat) start in 1995 or 1996 for most countries, so the first origin with 60
+training rows would have been about 2012 for the 4-quarter horizon and 2014 for the 12-quarter one, and 2008-13
+would have been training data only. Before the registry was written, and before any backtest of the application on
+real data, the source of GDP was changed for every country to the OECD quarterly national accounts: dataflow
+`OECD.SDD.NAD`, `DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD`, key `Q.Y.<country>.S1.S1.B1GQ._Z._Z._Z.USD_PPP.LR.LA.T0102`,
+which is gross domestic product, calendar and seasonally adjusted, chain-linked volume, in US dollars at fixed
+purchasing power parities. It starts in 1960 for 14 of the 18 countries, in 1955 for the United Kingdom, and in
+1995 for the Czech Republic, Hungary and Poland.
+
+The reason is history. The cost is that the OECD keeps no archive of what it published: the series has one vintage,
+the day it was fetched. So GDP is read at every origin as the latest, revised values cut off by its publication
+lag, never as it stood at the origin, and the share of forecasts whose GDP is real time is zero. The backtest does
+not see the first releases of GDP that a forecaster had, nor their revisions.
+
+`tail_scorecard.sources.oecd_series` reads the series and refuses a response in which any of the thirteen
+dimensions differs from the key asked for; `check-series` checks the labels, the frequency and the age of the last
+quarter from the same download. The response format was confirmed against the live service on 2026-12-31. The
+request names no version of the dataflow; the one served that day was 1.1.
+
+`docs/READING-RULES-eu-growth.md` was written when GDP had vintages and is not edited. Its rule for a series with
+one vintage would read it as a vintage at an origin on or after the day it was fetched. The code instead reads a
+series whose source has no archive (the ECB and the OECD) with its lag at every origin
+(`tail_scorecard.eu_growth.backtest`). The two differ only at an origin on or after the day of the fetch, whose
+outcome is not known and which is in no score.
+
+With this source Ireland has a current GDP series again, and it is in the registry as an `extra` country beside
+Luxembourg; the reading rules leave both out of the main panel. The United Kingdom takes its GDP from the same
+source as the others.
+
+## 2026-12-31: three checks of the OECD GDP series, made before the registry was committed
+
+Made on 2026-12-31 on the 18 countries of the registry, from two downloads: the series above, and the national-
+currency series of the same accounts (`DSD_NAMAIN1@DF_QNA_EXPENDITURE_NATIO_CURR`, key
+`Q.Y.<country>.S1.S1.B1GQ._Z._Z._Z.XDC.L.N.T0102`). All 18 series run to 2026Q3 with no quarter missing.
+
+**Growth against the national-currency series.** Quarterly growth (100 times the change of the logarithm) was
+compared wherever both series have it. The national- currency series start later: 1955 for the United Kingdom, 1980
+for France, 1990 for Finland, 1991 for Germany and Denmark, 1993 for Sweden, 1995 or 1996 for the rest. From 1996Q2
+the two agree for every country, to 0.002 of a percentage point or better. Before that they differ in three
+countries:
+
+- Austria, 1995Q2 to 1996Q1: by 0.75, 0.37, 0.35 and 0.59 points.
+- Czech Republic, 1995Q2 to 1996Q1: by 1.50, 1.62, 1.47 and 0.66 points.
+- Denmark, 1991Q2 to 1995Q1: by up to 1.49 points (1993Q4), in every quarter.
+
+An outside run made before this one had found the differences for Austria and the Czech Republic in 1995 only. They
+reach 1996Q1 because that quarter's growth is measured from the level of 1995Q4, which the OECD flags as its own
+estimate in the dollar series. In the dollar series the OECD flags as estimates every quarter before 1996 for
+Austria, Italy and the Netherlands, before 1995 for Belgium, Denmark, Spain, Greece, Ireland, Luxembourg and
+Portugal, before 1993 for Sweden, before 1991 for Germany, before 1990 for Finland, before 1980 for France, and
+1995 for the Czech Republic; none for Hungary, Poland and the United Kingdom. For those quarters there is no
+national-currency series here to compare with, apart from the three countries above. Nothing was changed because of
+this check: the dollar series is used as it is.
+
+**Large quarterly changes.** Quarters outside 2020 in which GDP changed by more than 5 per cent on the previous quarter:
+
+- Greece, 16 quarters: 1972Q1, 1972Q4, 1974Q2 to 1975Q1, 1976Q4, 1977Q4, 1978Q4 (+9.6), 1979Q3, 1980Q3, 1986Q1,
+  1987Q4, 1990Q3 (-6.9), 1990Q4 (+10.4), 2009Q1. All but the last are in the quarters the OECD estimated.
+- Ireland, 16 quarters between 1995Q1 and 2026Q3, among them 2015Q1 (+24.7), 2016Q4 (+10.8), 2021Q1 (+11.2), 2026Q1
+  (-7.7) and 2026Q2 (+10.7). Ireland is not in the main panel.
+- France 1968Q2 (-7.6) and 1968Q3 (+11.4); the Netherlands 1963Q1 (-6.3), 1963Q2 (+8.9) and 1979Q2; Spain 1963Q1
+  and 1966Q2; Sweden 1966Q4 and 1968Q2; Finland 1971Q2 and 2009Q1 (-6.4); Italy 1970Q1; Poland 1997Q1; Luxembourg
+  2005Q4 and 2007Q1; Denmark 2022Q1 (-5.3); the United Kingdom 2021Q2 (+7.0).
+- None for Austria, Belgium, the Czech Republic, Germany, Hungary and Portugal.
+
+They are left in. The Greek quarters before 1995 look like noise in an estimated quarterly path more than like
+growth, and they are training data for the main panel; this is a weakness of the source that the backtest carries.
+
+**Germany before 1991.** The series is continuous through unification: growth on the previous quarter is 2.1 and
+1.8 per cent in the last two quarters of 1990 and 2.7 per cent in 1991Q1, with no step in the level. Every quarter
+before 1991Q1 is flagged by the OECD as its estimate, and the national-currency series starts in 1991Q1. That is
+what a series for unified Germany from 1991, carried back with the growth of West Germany, looks like, and the OECD
+describes linking older series by their ratio in the first common year as its general method for missing history.
+The exact link used for Germany was not confirmed from the OECD's documentation.
+
+**Publication lag.** On 2026-12-31 every one of the 18 series had its value for 2026Q3, so a quarter was there
+within three months of its end. The OECD updates the database as countries publish; its own releases of quarterly
+GDP in 2026 were dated 19 February, 21 May and 24 August, seven to eight weeks after the quarter. The registry
+gives GDP a lag of 3 months, counted from the first month of the quarter: at an origin that is a quarter end, GDP
+is known up to the quarter before. Any lag from 3 to 5 months gives the same reading at quarter-end origins. This
+is today's timing applied to every origin back to the 1970s, when several of these countries published quarterly
+accounts later or not at all; the backtest cannot correct for that.
+
+## 2026-12-31: the registry of the second application
+
+`src/tail_scorecard/data/registry_eu_growth.csv` has 72 series: four for each of 16 countries of the main panel
+(Austria, Belgium, the Czech Republic, Denmark, Finland, France, Germany, Greece, Hungary, Italy, the Netherlands,
+Poland, Portugal, Spain, Sweden, the United Kingdom) and of two `extra` countries (Ireland, Luxembourg). Every one
+passed `check-series` on 2026-12-31.
+
+- GDP: the OECD series of the entry above. Lag 3 months.
+- Total credit: FRED `Q<country>PAM770A`, "Total Credit to Private Non-Financial Sector, Adjusted for Breaks", per
+  cent of GDP, from the Bank for International Settlements. Lag 6 months.
+- Bank credit: FRED `Q<country>PBM770A`, "Credit to Private Non-Financial Sector by Banks, Adjusted for Breaks",
+  per cent of GDP, same source. Lag 6 months.
+- Stress: the ECB's `CLIFS.M.<country>._Z.4F.EC.CLIFS_CI.IDX`, monthly. Lag 1 month. It starts in 1992 for Greece,
+  1997 for the Czech Republic and 1999 for Hungary and Poland.
+
+The lags of credit and stress are the starting values of the plan. On 2026-12-30 the credit series ran to 2026Q2
+and the stress index to November 2026, which both lags allow for. A lag of 6 months from the first month of a
+quarter means that at a quarter-end origin credit is known up to two quarters before.
+
+The reading rules call the bank series credit from domestic banks. FRED's title says "by Banks", and its notes are
+one text for the whole data set, which does not describe this series separately. The source code FRED quotes is
+`Q:<country>:P:B:M:770:A`, in which the lending sector `B` is, in the BIS's coding, "Banks, domestic", against `A`,
+"All sectors", for total credit. That reading of the code is from the BIS's code list as remembered, not checked
+against it on that day.
+
+Ten countries of the application have no series in the registry because FRED carries no BIS credit series for them:
+Bulgaria, Croatia, Cyprus, Estonia, Latvia, Lithuania, Malta, Romania, Slovakia and Slovenia. `find-series`
+searches FRED with one phrase for each role and keeps ten results; for bank credit that phrase returned the total-
+credit series, so the bank series were found with further searches through `tail_scorecard.sources.fred_search` and
+the codes were then confirmed by `check-series`. No code was written from a pattern alone. The ECB's stress index
+was confirmed for all 28 countries by a live request; the documentation of the ECB's data service could not be
+reached on 2026-12-30.

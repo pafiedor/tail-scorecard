@@ -34,7 +34,8 @@ SHARE_NOTE = (
     "are shares of the scored forecasts of the full sample: those whose GDP, those whose two credit ratios, and "
     "those whose GDP and credit ratios alike were read as they stood at the origin. The others use the latest, "
     "revised values with a publication lag. The stress index has no archive and is read that way in every "
-    "forecast, so no forecast is real time in all of its inputs."
+    "forecast; so is GDP, which comes from the OECD without an archive. No forecast is real time in all of its "
+    "inputs."
 )
 
 # One colour per model, the same in every chart; bank credit and total credit keep theirs in the credit chart.
