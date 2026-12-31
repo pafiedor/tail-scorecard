@@ -1,0 +1,7 @@
+horizon,quantile,model,benchmark,n_origins,n_countries,reps,seed,rejection_rate,critical_value,rule
+4,0.1,bank_credit,stress,133,13,2000,20261230,0.1515,-1.5779903997146052,statistic < critical_value
+4,0.1,total_credit,stress,133,13,2000,20261230,0.1515,-1.5779903997146052,statistic < critical_value
+4,0.1,total_credit,bank_credit,133,13,2000,20261230,0.1515,-1.5779903997146052,statistic < critical_value
+12,0.1,bank_credit,stress,117,12,2000,20261230,0.149,-1.4866249340949327,statistic < critical_value
+12,0.1,total_credit,stress,117,12,2000,20261230,0.149,-1.4866249340949327,statistic < critical_value
+12,0.1,total_credit,bank_credit,117,12,2000,20261230,0.149,-1.4866249340949327,statistic < critical_value

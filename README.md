@@ -310,16 +310,69 @@ way.
 
 ## Second application: growth at risk and the credit perimeter
 
-The second application (`--app eu-growth`) asks two things of European countries, out of sample and with what
-was known at the time: when a credit measure is used to warn of the 10th percentile of GDP growth 4 and 12
-quarters ahead, does it add to financial stress and growth's own history, and does credit from all lenders do
-better than bank credit? Six comparisons are labelled, by the rules in
-[docs/READING-RULES-eu-growth.md](docs/READING-RULES-eu-growth.md), which were fixed and published before any
-backtest of this application on real data. The block below is written by `tail-scorecard --app eu-growth report`
-from the scorecard, not by hand, and is empty until that backtest has been run.
+The second application (`--app eu-growth`) asks two things of European countries, out of sample: when a credit
+measure is used to warn of the 10th percentile of GDP growth 4 and 12 quarters ahead, does it add to financial
+stress and growth's own history, and does credit from all lenders do better than bank credit? Six comparisons are
+labelled, by the rules in [docs/READING-RULES-eu-growth.md](docs/READING-RULES-eu-growth.md), which were fixed and
+published before any backtest of this application on real data. The block below is written by `tail-scorecard --app
+eu-growth report` from the scorecard, not by hand.
+
+The panel is 16 countries: Austria, Belgium, the Czech Republic, Denmark, Finland, France, Germany, Greece,
+Hungary, Italy, the Netherlands, Poland, Portugal, Spain, Sweden and the United Kingdom. The first origin is the
+end of 1992 for 4 quarters and the end of 1994 for 12, with ten countries; the others join as they reach 60
+quarters of data. The backtest is not real time. GDP comes from the OECD, which keeps no archive, so every forecast
+uses today's revised GDP cut off by a publication lag; the stress index is read the same way; only the credit
+ratios are read as they stood at the origin, and only from 2016.
 
 <!-- eu-growth:start -->
+Of the 6 labelled comparisons at the 0.10 quantile: 0 "beats", 0 "beats only with 2008-13", 0 "beats only with 2020-21", 0 "beats only with both episodes" and 6 "does not beat".
+
+| Horizon | Model | Against | Label | Skill | Statistic | p-value | Rule of the test | Skill without 2020-21 | Skill without 2008-13 |
+|---|---|---|---|---|---|---|---|---|---|
+| 4 quarters | `bank_credit` | `stress` | does not beat | +0.01 | -0.50 | 0.310 | statistic < critical_value | +0.05 | -0.01 |
+| 4 quarters | `total_credit` | `stress` | does not beat | +0.00 | -0.02 | 0.493 | statistic < critical_value | +0.04 | -0.01 |
+| 4 quarters | `total_credit` | `bank_credit` | does not beat | -0.01 | +0.95 | 0.828 | statistic < critical_value | -0.01 | -0.01 |
+| 12 quarters | `bank_credit` | `stress` | does not beat | +0.03 | -0.40 | 0.344 | statistic < critical_value | +0.10 | -0.05 |
+| 12 quarters | `total_credit` | `stress` | does not beat | -0.00 | +0.04 | 0.515 | statistic < critical_value | +0.07 | -0.10 |
+| 12 quarters | `total_credit` | `bank_credit` | does not beat | -0.04 | +1.14 | 0.871 | statistic < critical_value | -0.04 | -0.06 |
+
+| Horizon | Model | Against | Windows | Median countries | GDP from vintages | Credit from vintages | Both from vintages |
+|---|---|---|---|---|---|---|---|
+| 4 quarters | `bank_credit` | `stress` | 33 | 13 | 0% | 36% | 0% |
+| 4 quarters | `total_credit` | `stress` | 33 | 13 | 0% | 36% | 0% |
+| 4 quarters | `total_credit` | `bank_credit` | 33 | 13 | 0% | 36% | 0% |
+| 12 quarters | `bank_credit` | `stress` | 9 | 12 | 0% | 33% | 0% |
+| 12 quarters | `total_credit` | `stress` | 9 | 12 | 0% | 33% | 0% |
+| 12 quarters | `total_credit` | `bank_credit` | 9 | 12 | 0% | 33% | 0% |
+
+Windows are those that do not overlap: the origins scored, divided by the horizon. The last three columns are shares of the scored forecasts of the full sample: those whose GDP, those whose two credit ratios, and those whose GDP and credit ratios alike were read as they stood at the origin. The others use the latest, revised values with a publication lag. The stress index has no archive and is read that way in every forecast; so is GDP, which comes from the OECD without an archive. No forecast is real time in all of its inputs.
 <!-- eu-growth:end -->
+
+None of the six comparisons earns "beats". Over the full sample the credit models score within a few hundredths of
+the stress model at both horizons, and total credit scores no better than bank credit. Without 2020-21 bank credit
+improves on stress at 4 quarters by 0.05, with a statistic of -2.20 against a critical value of -1.58, but the
+rules ask for the full sample first, and there the statistic is -0.50. The test rejected too often in the
+simulation the rules prescribe (15% where 10% is meant), so the simulated critical value was used for every label,
+as [results/eu_growth/test_size.csv](results/eu_growth/test_size.csv) shows. At 12 quarters there are 9 windows
+that do not overlap, which is little to test on.
+
+The full scorecard, with every quantile, model pair and sample, is
+[results/eu_growth/scorecard.csv](results/eu_growth/scorecard.csv);
+[by_country.csv](results/eu_growth/by_country.csv) has the scores country by country, without labels, and
+[scorecard_all_countries.csv](results/eu_growth/scorecard_all_countries.csv) repeats the scorecard with Ireland and
+Luxembourg added, also without labels. The charts are [skill.png](results/eu_growth/skill.png),
+[credit_measures.png](results/eu_growth/credit_measures.png) and
+[forecast_vs_outcome.png](results/eu_growth/forecast_vs_outcome.png).
+
+Three limits of the data, set out in [docs/DEVIATIONS.md](docs/DEVIATIONS.md):
+
+- GDP has no vintages, and before the mid-1990s most of its quarters are the OECD's own estimates. The Greek ones
+  move by more than 5 per cent in a quarter 15 times before 1995.
+- Ten countries of the European Union are missing because FRED has no BIS credit series for them: Bulgaria,
+  Croatia, Cyprus, Estonia, Latvia, Lithuania, Malta, Romania, Slovakia and Slovenia. Ireland and Luxembourg are
+  left out of the labels by the rules.
+- The bank credit series is titled "by Banks"; that it means domestic banks rests on the BIS's coding and was not
+  checked against its documentation.
 
 ## How to run it
 
@@ -347,6 +400,21 @@ a key nor a network.
 
 A rerun on a later date will not reproduce the numbers exactly: there are more months, and the pseudo-real-time
 forecasts use whatever the latest revision is on the day of the fetch.
+
+The second application has its own commands, cache (`data/eu_growth`) and results (`results/eu_growth`), and does
+not touch the first one's. Its GDP comes from the OECD and its stress index from the ECB, without a key; its credit
+series need the FRED key.
+
+```sh
+tail-scorecard --app eu-growth check-series   # compare each series with the registry
+tail-scorecard --app eu-growth fetch
+tail-scorecard --app eu-growth backtest       # refuses unless docs/READING-RULES-eu-growth.md is committed
+tail-scorecard --app eu-growth score          # scorecard.csv, test_size.csv, by_country.csv
+tail-scorecard --app eu-growth report         # the charts, and its result block of this README
+```
+
+`--app` comes before the command. `tail-scorecard --app eu-growth all` runs the five in that order; `find-series`
+lists candidate series and writes no registry.
 
 ## The wording rules
 
@@ -383,13 +451,21 @@ the properties of it found so far that a reader should have. In short:
 - A window is forecast and scored twice when the archive shows no new month; one label is sensitive to it.
 - Five of the 36 p-values are below 0.10, about what chance alone would give with this test.
 - `own_history` scores below `unconditional` 12 months ahead on both producer-price targets.
+- The second application sets its test threshold by a recipe fixed in its rules, not as a number, and its first
+  origin for each horizon.
+- Its GDP was moved from FRED to the OECD before any backtest, for the history. The cost is that GDP has no
+  vintages.
+- Three checks of that GDP series are recorded: against the national-currency series, large quarterly changes, and
+  the publication lag.
+- A series whose source has no archive is read with its lag at every origin.
 
 ## What is not included
 
 - Full predictive densities: three quantiles only.
 - Machine-learning quantile models.
 - Insurance claims data.
-- A euro-area application.
+- The ten countries of the European Union for which FRED has no BIS credit series.
+- A table or chart of current forecasts by country.
 - A dashboard.
 - The source data. Run `fetch` with your own key.
 
