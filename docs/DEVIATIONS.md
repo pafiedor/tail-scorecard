@@ -373,9 +373,13 @@ passed `check-series` on 2026-12-31.
 - Stress: the ECB's `CLIFS.M.<country>._Z.4F.EC.CLIFS_CI.IDX`, monthly. Lag 1 month. It starts in 1992 for Greece,
   1997 for the Czech Republic and 1999 for Hungary and Poland.
 
-The lags of credit and stress are the starting values of the plan. On 2026-12-30 the credit series ran to 2026Q2
-and the stress index to November 2026, which both lags allow for. A lag of 6 months from the first month of a
-quarter means that at a quarter-end origin credit is known up to two quarters before.
+The lags of credit and stress are the starting values of the plan. For credit the lag was checked against the
+vintages fetched on 2026-12-31, which begin on 2016-06-06: over the 42 quarters first published since then, a
+quarter appeared 7 to 11 months after its first month, 8 at the median (2026Q2 on 2026-12-07, 2026Q1 on
+2026-09-14). A lag of 6 months means that at a quarter-end origin credit is known up to two quarters before, and
+any lag from 6 to 8 months gives that same reading; in the few quarters published later than 8 months the lagged
+reading is a quarter ahead of what was published. The stress index ran to November 2026 on 2026-12-30, which a lag
+of 1 month allows for.
 
 The reading rules call the bank series credit from domestic banks. FRED's title says "by Banks", and its notes are
 one text for the whole data set, which does not describe this series separately. The source code FRED quotes is
@@ -390,3 +394,18 @@ credit series, so the bank series were found with further searches through `tail
 the codes were then confirmed by `check-series`. No code was written from a pattern alone. The ECB's stress index
 was confirmed for all 28 countries by a live request; the documentation of the ECB's data service could not be
 reached on 2026-12-30.
+
+## 2026-12-31: the rules of the second application were public before its backtest
+
+`docs/READING-RULES-eu-growth.md` was last changed in commit `60ce287` (2026-12-30) and pushed to the branch `eu-
+growth` of the public repository the same day. On 2026-12-31, before any backtest of the application on real data,
+the file on GitHub was compared with the local one and is the same (git blob `01ef513a`). It is not edited after
+that.
+
+Also before the backtest, the origins were counted from the fetched data without fitting any model. In the main
+panel the 4-quarter horizon starts at the origin 1992-12-31 and the 12-quarter horizon at 1994-12-31, each with ten
+countries (Austria, Denmark, Finland, France, Germany, Italy, the Netherlands, Spain, Sweden, the United Kingdom);
+what sets the date is the Italian bank credit series, which starts in 1974Q4. That gives 137 and 129 origins up to
+2026-12-31, of which about 133 and 117 have an outcome in the data. Portugal joins in 1993 (1995 at 12 quarters),
+Belgium in 2006 (2008), Greece in 2008 (2010), the Czech Republic in 2013 (2015), Hungary and Poland in 2015
+(2017); the later ones wait for 60 quarters of the stress index.
